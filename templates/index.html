@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site Status Checker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css" rel="stylesheet">
+    <style>
+            /* Classe pour les colonnes larges */
+        .wide-column {
+            min-width: 180px; /* Ajustez cette valeur selon vos besoins */
+        }
+
+        /* Classe pour les colonnes moyennes */
+        .medium-column {
+            min-width: 150px; /* Ajustez cette valeur selon vos besoins */
+        }
+
+        /* Classe pour les colonnes étroites */
+        .narrow-column {
+            min-width: 150px; /* Ajustez cette valeur selon vos besoins */
+        }
+    </style>
+    <style>
+            .custom-badge {
+                display: inline-block;
+                padding: .7em .8em; /* Augmentez le padding pour un badge plus gros */
+                font-size: 100%; /* Ajustez la taille de la police selon vos besoins */
+                font-weight: 700;
+                line-height: 1;
+                text-align: center;
+                white-space: nowrap;
+                vertical-align: baseline;
+                border-radius: .25rem;
+                color: white;
+            }
+    </style>
+    <style>
+        /* Centrage vertical pour toutes les cellules du tableau */
+        .table td, .table th {
+            vertical-align: middle;
+        }
+
+        /* Alignement à gauche pour les URLs */
+        .url-cell {
+            text-align: left;
+        }
+
+        /* Alignement au centre pour les autres cellules */
+        .center-cell {
+            text-align: center;
+        }
+    </style>
+    <style>
+        .badge {
+        color: white;
+        padding: 5px 10px;
+        font-size: 0.9em;
+        border-radius: 5px;
+        display: inline-block;
+        }
+    </style>
+    <style>
+    .table-button {
+        width: 150px;
+         /* ou toute autre taille */
+    }
+    </style>
+    <style>
+        
+
+        .table thead th a {
+            color: white; /* Couleur des liens */
+            text-decoration: none; /* Pas de soulignement */
+            transition: color 0.3s; /* Transition pour le survol */
+        }
+
+        .table thead th a:hover {
+            color: #ccc; /* Couleur au survol */
+        }
+
+        /* Icônes de tri (exemple avec FontAwesome) */
+        .table thead th .fa-sort { /* Icône par défaut */
+            color: #ddd;
+        }
+
+        .table thead th .fa-sort-up, /* Icône tri ascendant */
+        .table thead th .fa-sort-down { /* Icône tri descendant */
+            color: white;
+        }
+    </style>
+    <style>
+        /* Style général du tableau */
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 25px 0;
+            font-size: 0.9em;
+            font-family: sans-serif;
+            min-width: 400px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Style des en-têtes du tableau */
+        .table thead tr {
+            background-color: #526E83;
+            color: white;
+            text-align: left;
+        }
+
+        /* Style des cellules du tableau */
+        .table th,
+        .table td {
+            padding: 12px 15px;
+        }
+
+        /* Style des lignes alternées */
+        .table tbody tr {
+            border-bottom: 1px solid #dddddd;
+        }
+
+        .table tbody tr:nth-of-type(even) {
+            background-color: #f3f3f3;
+        }
+
+        .table tbody tr:last-of-type {
+            border-bottom: 2px solid #526E83;
+        }
+
+        /* Style au survol d'une ligne */
+        .table tbody tr:hover {
+            background-color: #f1f1f1;
+        }
+
+        /* Style pour les boutons ou liens dans le tableau */
+        .table-button {
+            padding: 5px 10px;
+            color: white;
+            background-color: #009879;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .table-button:hover {
+            background-color: #007b5e;
+        }
+        /* Style pour le bouton Supprimer */
+        .delete-button {
+            padding: 5px 10px;
+            color: white;
+            background-color: #d9534f; /* Rouge */
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .delete-button:hover {
+            background-color: #c9302c; /* Rouge foncé */
+        }
+
+        /* Style pour les tags et les états */
+        .tag, .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 5px;
+            text-align: center;
+            min-width: 80px; /* Ajustez selon vos besoins */
+        }
+
+        /* Style spécifique pour les états */
+        .link-present, .anchor-present {
+            background-color: #5cb85c; /* Vert */
+            color: white;
+            padding: 5px 10px;
+            color: white;
+            background-color: #d9534f; /* Rouge */
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .link-absent, .anchor-absent {
+            background-color: #f0ad4e; /* Orange */
+            color: white;
+            padding: 5px 10px;
+            color: white;
+            background-color: #d9534f; /* Rouge */
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        /* Vous pouvez ajouter des styles spécifiques pour chaque tag si nécessaire */
+        .tag-promovacances {
+            background-color: #0064DC;
+            color: white;
+        }
+
+        /* Style général du tableau */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        /* Style de l'en-tête du tableau */
+        th {
+            background-color: #4E5D6C; /* Couleur de fond de l'en-tête */
+            color: white; /* Couleur du texte de l'en-tête */
+            text-align: left; /* Alignement du texte */
+            padding: 12px 15px; /* Espacement interne */
+            font-size: 16px; /* Taille de la police */
+            border-bottom: 2px solid #dee2e6; /* Bordure en bas de l'en-tête */
+        }
+
+        /* Style des cellules du tableau */
+        td {
+            padding: 10px 15px; /* Espacement interne */
+            border-bottom: 1px solid #dee2e6; /* Bordure en bas de chaque cellule */
+        }
+
+        /* Style des liens dans l'en-tête pour le tri */
+        th a {
+            color: white; /* Couleur des liens */
+            text-decoration: none; /* Pas de soulignement */
+        }
+
+        th a:hover {
+            text-decoration: underline; /* Soulignement au survol */
+        }
+
+
+    </style>
+    <style>
+        .form-inline {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px; /* Espace entre les éléments */
+            padding: 20px;
+            background-color: #f7f7f7;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-group {
+            margin-bottom: 0; /* Pas de marge en bas pour un alignement sur une ligne */
+        }
+
+        .form-control {
+            width: auto; /* Largeur automatique pour s'adapter au contenu */
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .btn {
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            background-color: #526E83;
+            color: white;
+            cursor: pointer;
+        }
+
+        .btn:hover {
+            background-color: #0056B3;
+        }
+        .btn-primary {
+        padding: 10px 20px;
+        background-color: #526e83;
+        border: none;
+        border-radius: 5px;
+        color: white;
+        font-size: 16px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        transition: background-color 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: #0056b3;
+            color: white;
+        }
+
+        .btn-primary:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.5);
+        }
+
+    </style>    
+</head>
+<body>
+    <div class="container">
+        <h1 class="mt-5">Monitoring des Backlinks</h1>
+        <form action="/add_site" method="post" class="my-3 form-inline">
+            <div class="form-group">
+                <input type="text" name="url" placeholder="Enter URL" required>
+                <!-- Nouveau champ de sélection pour le tag -->
+            </div>
+            <div class="form-control">
+            <select name="tag">
+                <option value="promovacances">Promovacances</option>
+                <option value="fram">Fram</option>
+                <option value="abcroisiere">Abcroisiere</option>
+                <option value="partirpascher">Partirpascher</option>
+                <option value="promocroisiere">Promocroisière</option>
+            </select>
+            </div>
+            <!-- Nouveaux champs pour l'URL du lien et l'ancre textuelle -->
+            <div class="form-group">
+            <input type="text" name="link_to_check" class="form-control"  placeholder="Enter Link URL">
+            </div>
+            <div class="form-group">
+            <input type="text" name="anchor_text" class="form-control"  placeholder="Enter Anchor Text">
+            </div>
+            <button type="submit" class="btn btn-primary">Ajouter Site</button>
+        </form>
+
+        <form action="/check_all_sites" method="post">
+            <button type="submit" class="btn btn-primary">Vérifier tous les sites</button>
+        </form>
+        <div style="height: 10px;"></div>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th class="url-cell wide-column"><a href="?sort=url&order={{ 'asc' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'desc' }}">URL<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'url' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="center-cell wide-column"><a href="?sort=status_code&order={{ 'asc' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'desc' else 'desc' }}">Status<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Site <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="center-cell wide-column"><a href="?sort=last_checked&order={{ 'asc' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'desc' else 'desc' }}">Dernière vérification<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="center-cell wide-column">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for site in sites %}
+                <tr>
+                    <td class="url-cell">{{ site.url }}</td>
+                    <td class="center-cell">{{ site.status_code }}</td>
+                    
+                    <td class="center-cell">
+                        <!-- Affichage du tag avec style conditionnel -->
+                        <span  class="tag" style="color: white; background-color: {{ site.tag | tag_color }}">{{ site.tag }}</span>
+                    </td>
+                    <td><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else 'red' }}">{{ site.link_status }}</span></td>
+                    <td><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}"" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else 'red' }}">{{ site.anchor_status }}</span></td>
+                    <td class="center-cell">{{ site.last_checked.strftime('%d-%m-%Y %H:%M:%S') if site.last_checked else 'Jamais vérifié' }}</td>
+                    <td class="center-cell">
+                        <div class="d-flex justify-content-start">
+
+                            <a href="/check_status/{{ site.id }}" class="btn btn-info table-button">Vérifier Statut</a>
+                             <!-- Div séparateur pour l'espace -->
+                            <div style="width: 10px;"></div>
+                            <!-- Ajoutez des boutons ou des liens pour éditer/supprimer ici -->
+                            <form action="{{ url_for('delete_site', site_id=site.id) }}" method="post">
+                                <button type="submit" class="btn btn-danger delete-button">Supprimer</button>
+                            </form>
+                        </div>
+                    </td>
+                    
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

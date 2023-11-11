@@ -1,0 +1,186 @@
+from flask import Flask
+from database import db
+from flask_migrate import Migrate
+import requests
+from models import Website
+from bs4 import BeautifulSoup
+from datetime import datetime
+from flask_login import LoginManager, UserMixin
+from flask import render_template, redirect, url_for, request, flash
+from flask_login import login_user, logout_user, current_user
+from models import User, db
+
+app = Flask(__name__)
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
+db.init_app(app)
+migrate = Migrate(app, db)
+login_manager = LoginManager()
+login_manager.init_app(app)
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+
+@app.route('/signup', methods=['GET', 'POST'])
+def signup():
+    if current_user.is_authenticated:
+        return redirect(url_for('index'))
+
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+
+        user = User.query.filter_by(username=username).first()
+        if user:
+            flash('Ce nom d’utilisateur existe déjà.')
+            return redirect(url_for('signup'))
+
+        new_user = User(username=username)
+        new_user.set_password(password)
+        db.session.add(new_user)
+        db.session.commit()
+
+        flash('Inscription réussie.')
+        return redirect(url_for('login'))
+
+    return render_template('signup.html')
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for('index'))
+
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+
+        user = User.query.filter_by(username=username).first()
+        if user and user.check_password(password):
+            login_user(user)
+            next_page = request.args.get('next')
+            return redirect(next_page) if next_page else redirect(url_for('index'))
+
+        flash('Nom d’utilisateur ou mot de passe incorrect.')
+
+    return render_template('login.html')
+
+@app.route('/add_site', methods=['POST'])
+def add_site():
+    url = request.form.get('url')
+    tag = request.form.get('tag')
+    link_to_check = request.form.get('link_to_check')
+    anchor_text = request.form.get('anchor_text')
+    if url:
+        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text)
+        db.session.add(new_site)
+        db.session.commit()
+    return redirect(url_for('index'))
+
+
+@app.route('/')
+def index():
+    sort_by = request.args.get('sort', 'url')  # Remplacez 'url' par un champ valide par défaut de votre modèle Website
+
+    # Liste des champs valides pour le tri
+    valid_sort_fields = ['url', 'status_code', 'tag', 'link_to_check', 'anchor_text', 'un_autre_champ']  # Remplacez par vos champs valides
+
+    # Utilisez la valeur par défaut si le champ de tri n'est pas valide
+    if sort_by not in valid_sort_fields:
+        sort_by = 'url'  # Remplacez 'url' par un champ valide par défaut
+
+    sites = Website.query.order_by(getattr(Website, sort_by).asc()).all()
+    return render_template('index.html', sites=sites)
+
+
+
+
+@app.route('/check_status/<int:site_id>')
+def check_status(site_id):
+    site = Website.query.get(site_id)
+    if site:
+        try:
+            response = requests.get(site.url, allow_redirects=True)
+            site.status_code = response.status_code
+            link_present = check_link_presence(response.content, site.link_to_check)
+            anchor_present = check_anchor_presence(response.content, site.anchor_text)
+            site.link_status = "Lien présent" if link_present else "URL non présente"
+            site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
+            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
+            
+            print(f"Link Status: {site.link_status}, Anchor Status: {site.anchor_status}")
+        except requests.RequestException:
+            site.status_code = None
+            site.link_status = "Erreur de vérification"
+            site.anchor_status = "Erreur de vérification"
+            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
+        db.session.commit()
+    return redirect(url_for('index'))
+
+
+def check_link_presence(html_content, link_to_check):
+    soup = BeautifulSoup(html_content, 'html.parser')
+    return any(link['href'] == link_to_check for link in soup.find_all('a', href=True))
+
+def check_anchor_presence(html_content, anchor_text):
+    soup = BeautifulSoup(html_content, 'html.parser')
+    return any(anchor_text in link.text for link in soup.find_all('a'))
+
+@app.route('/delete_site/<int:site_id>', methods=['POST'])
+def delete_site(site_id):
+    site_to_delete = Website.query.get(site_id)
+    if site_to_delete:
+        db.session.delete(site_to_delete)
+        db.session.commit()
+    return redirect(url_for('index'))
+
+@app.template_filter('tag_color')
+def tag_color(tag_name):
+    colors = {
+        "promovacances": "#0064DC",
+        "fram": "#E31D19",
+        "abcroisiere": "#FF3635",
+        "partirpascher": "#679A26",
+        "promocroisiere": "#0378A6"
+    }
+    return colors.get(tag_name, 'default_color')  # 'default_color' est une couleur de secours
+
+def check_link_and_anchor(url, link_to_check, anchor_text):
+    try:
+        response = requests.get(url)
+        if response.status_code == 200:
+            soup = BeautifulSoup(response.content, 'html.parser')
+            for link in soup.find_all('a', href=True):
+                if link['href'] == link_to_check and anchor_text in link.text:
+                    return True
+            return False
+    except requests.RequestException:
+        return False
+
+
+@app.route('/check_all_sites', methods=['POST'])
+def check_all_sites():
+    sites = Website.query.all()
+    for site in sites:
+        try:
+            response = requests.get(site.url, allow_redirects=True)
+            site.status_code = response.status_code
+            link_present = check_link_presence(response.content, site.link_to_check)
+            anchor_present = check_anchor_presence(response.content, site.anchor_text)
+            site.link_status = "Lien présent" if link_present else "URL non présente"
+            site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
+            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
+        except requests.RequestException:
+            site.status_code = None
+            site.link_status = "Erreur de vérification"
+            site.anchor_status = "Erreur de vérification"
+            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
+        db.session.commit()
+    return redirect(url_for('index'))
+
+
+
+
+
+if __name__ == '__main__':
+    app.run(debug=True)
