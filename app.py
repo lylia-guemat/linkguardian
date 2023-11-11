@@ -25,10 +25,27 @@ async def fetch_status(session, url):
     try:
         async with session.get(url, timeout=10) as response:
             return url, response.status
-    except Exception as e:
-        return url, None
+    except asyncio.TimeoutError:
+        return url, 'Timeout'
+    except aiohttp.ClientError as e:
+        return url, f'Erreur Client: {e}'
+    except Exception as e:  # Pour d'autres types d'erreurs
+        return url, f'Erreur Générale: {e}'
+
+async def fetch_with_retry(session, url, max_retries=3):
+    for attempt in range(max_retries):
+        try:
+            async with session.get(url, timeout=10) as response:
+                return url, response.status
+        except (asyncio.TimeoutError, aiohttp.ClientError):
+            if attempt < max_retries - 1:
+                await asyncio.sleep(2)  # Attente avant de réessayer
+                continue
+            else:
+                return url, 'Échec après plusieurs tentatives'
 
 async def check_websites(websites):
+    timeout = aiohttp.ClientTimeout(total=30)  # 30 secondes pour l'ensemble de la requête
     async with aiohttp.ClientSession() as session:
         tasks = [fetch_status(session, site.url) for site in websites]
         results = await asyncio.gather(*tasks)
