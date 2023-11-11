@@ -132,17 +132,31 @@ def add_site():
 
 @app.route('/')
 def index():
-    sort_by = request.args.get('sort', 'url')  # Remplacez 'url' par un champ valide par défaut de votre modèle Website
+    sort_by = request.args.get('sort', 'url')
+    filter_status = request.args.get('status')
+    filter_tag = request.args.get('tag')
 
     # Liste des champs valides pour le tri
-    valid_sort_fields = ['url', 'status_code', 'tag', 'link_to_check', 'anchor_text', 'un_autre_champ']  # Remplacez par vos champs valides
+    valid_sort_fields = ['url', 'status_code', 'tag', 'link_to_check', 'anchor_text']
 
     # Utilisez la valeur par défaut si le champ de tri n'est pas valide
     if sort_by not in valid_sort_fields:
-        sort_by = 'url'  # Remplacez 'url' par un champ valide par défaut
+        sort_by = 'url'
 
-    sites = Website.query.order_by(getattr(Website, sort_by).asc()).all()
+    # Construire la requête de base
+    query = Website.query
+
+    # Appliquer les filtres si présents
+    if filter_status:
+        query = query.filter_by(status_code=filter_status)
+    if filter_tag:
+        query = query.filter_by(tag=filter_tag)
+
+    # Récupérer les sites filtrés et triés
+    sites = query.order_by(getattr(Website, sort_by).asc()).all()
+
     return render_template('index.html', sites=sites)
+
 
 
 

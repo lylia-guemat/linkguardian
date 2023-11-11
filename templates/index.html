@@ -161,19 +161,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         .table-button:hover {
             background-color: #007b5e;
         }
-        /* Style pour le bouton Supprimer */
-        .delete-button {
-            padding: 5px 10px;
-            color: white;
-            background-color: #d9534f; /* Rouge */
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-        }
-
-        .delete-button:hover {
-            background-color: #c9302c; /* Rouge foncé */
-        }
+        
 
         /* Style pour les tags et les états */
         .tag, .status {
@@ -271,7 +259,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         }
 
         .btn {
-            padding: 10px;
+            padding: 5px;
             border: none;
             border-radius: 4px;
             background-color: #526E83;
@@ -302,6 +290,19 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         .btn-primary:focus {
             outline: none;
             box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.5);
+        }
+        /* Style pour le bouton Supprimer */
+        .delete-button {
+            padding: 5px 10px;
+            color: white;
+            background-color: #8B0000; /* Rouge */
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .delete-button:hover {
+            background-color: #8B0000; /* Rouge foncé */
         }
         .flex-container {
             display: flex;
@@ -362,6 +363,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
             background-color: #5a6268; /* Couleur plus foncée au survol */
         }
         .btn i {
+        font-size: 12px; /* Réduire la taille de l'icône */
         margin-right: 5px; /* Ajoute un peu d'espace entre l'icône et le texte */
         }
     </style>    
@@ -417,7 +419,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         <table class="table">
             <thead>
                 <tr>
-                    <th class="url-cell wide-column"><a href="?sort=url&order={{ 'asc' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'desc' }}">URL<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'url' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="url-cell wide-column"><a href="?sort=url&order={{ 'asc' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'desc' }}">URL<i class="fas {{ 'fa-sort-up' if request.args.get('sort') == 'url' and request.args.get('order') == 'asc' else 'fa-sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=status_code&order={{ 'asc' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'desc' else 'desc' }}">Status<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Site <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
@@ -436,8 +438,8 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
                         <!-- Affichage du tag avec style conditionnel -->
                         <span  class="tag" style="color: white; background-color: {{ site.tag | tag_color }}">{{ site.tag }}</span>
                     </td>
-                    <td><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else 'red' }}">{{ site.link_status }}</span></td>
-                    <td><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}"" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else 'red' }}">{{ site.anchor_status }}</span></td>
+                    <td><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
+                    <td><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}"" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
                     <td class="center-cell">{{ site.last_checked.strftime('%d-%m-%Y %H:%M:%S') if site.last_checked else 'Jamais vérifié' }}</td>
                     <td class="center-cell">
                         <div class="d-flex justify-content-start">
