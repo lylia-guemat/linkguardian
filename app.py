@@ -12,6 +12,7 @@ from models import User, db
 import pandas as pd
 import aiohttp
 import asyncio
+from asyncio import Semaphore
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
@@ -31,6 +32,18 @@ async def fetch_status(session, url):
         return url, f'Erreur Client: {e}'
     except Exception as e:  # Pour d'autres types d'erreurs
         return url, f'Erreur Générale: {e}'
+    
+async def check_websites(websites, max_concurrent_tasks=50):
+    semaphore = Semaphore(max_concurrent_tasks)
+
+    async def fetch_with_limit(url):
+        async with semaphore:
+            return await fetch_status(session, url)
+
+    async with aiohttp.ClientSession() as session:
+        tasks = [fetch_with_limit(site.url) for site in websites]
+        results = await asyncio.gather(*tasks)
+        return results
 
 async def fetch_with_retry(session, url, max_retries=3):
     for attempt in range(max_retries):
