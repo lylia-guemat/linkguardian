@@ -13,6 +13,7 @@ import pandas as pd
 import aiohttp
 import asyncio
 from asyncio import Semaphore
+from apscheduler.schedulers.background import BackgroundScheduler
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
@@ -119,7 +120,7 @@ def login():
 @app.route('/add_site', methods=['POST'])
 def add_site():
     url = request.form.get('url')
-    tag = request.form.get('tag')
+    tag = request.form.get('tag').lower()  # Convertir le tag en minuscules
     link_to_check = request.form.get('link_to_check')
     anchor_text = request.form.get('anchor_text')
     if url:
@@ -194,7 +195,7 @@ def tag_color(tag_name):
         "partirpascher": "#679A26",
         "promocroisiere": "#0378A6"
     }
-    return colors.get(tag_name, 'default_color')  # 'default_color' est une couleur de secours
+    return colors.get(tag_name.lower(), 'default_color')  # Utiliser 'default_color' comme couleur de secours
 
 def check_link_and_anchor(url, link_to_check, anchor_text):
     try:
@@ -244,26 +245,65 @@ async def check_link_and_anchor(url, link_to_check, anchor_text):
         return False, False
 
 
-
+# route pour l'upload de fichier excel contenant les sites à vérifier
 @app.route('/import', methods=['GET', 'POST'])
-def import_data():
+async def import_data():
     if request.method == 'POST':
         file = request.files['file']
         if file:
             df = pd.read_excel(file)
-
-            # Convertir les noms de colonnes en minuscules
+            # Convertir les noms des colonnes en minuscules
             df.columns = [col.lower() for col in df.columns]
 
+            new_sites = []
             for index, row in df.iterrows():
-                # Utiliser des noms de clés en minuscules pour accéder aux valeurs
-                new_site = Website(url=row['url'], tag=row['tag'], link_to_check=row['link_to_check'], anchor_text=row['anchor_text'])
-                db.session.add(new_site)
+                # Utiliser des noms de colonnes en minuscules
+                url = row.get('url', '')
+                tag = row.get('tag', '').lower()
+                link_to_check = row.get('link_to_check', '')
+                anchor_text = row.get('anchor_text', '')
+
+                if url:  # Assurez-vous que l'URL n'est pas vide
+                    new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text)
+                    db.session.add(new_site)
+                    new_sites.append(new_site)
             db.session.commit()
+
+            # Vérifier les nouveaux sites
+            await check_and_update_sites(new_sites)
+
             return redirect(url_for('index'))
     return render_template('import.html')
+
+# Fonction pour vérifier les sites et mettre à jour les résultats dans la base de données depuis le fichier excel
+async def check_and_update_sites(sites):
+    results = await check_websites(sites)
+    for url, status in results:
+        site = next((site for site in sites if site.url == url), None)
+        if site:
+            site.status_code = status
+            if status == 200:
+                link_present, anchor_present = await check_link_and_anchor(site.url, site.link_to_check, site.anchor_text)
+                site.link_status = "Lien présent" if link_present else "URL non présente"
+                site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
+            else:
+                site.link_status = "Erreur de vérification"
+                site.anchor_status = "Erreur de vérification"
+            site.last_checked = datetime.utcnow()
+            db.session.commit()
+
+def check_all_sites_weekly():
+    with app.app_context():
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        loop.run_until_complete(check_all_sites())
 
 
 
 if __name__ == '__main__':
+    scheduler = BackgroundScheduler()
+    # Planifiez 'check_all_sites_weekly' pour s'exécuter chaque semaine
+    #scheduler.add_job(check_all_sites_weekly, 'interval', minutes=2)
+    scheduler.add_job(check_all_sites_weekly, 'interval', weeks=1)
+    scheduler.start()
     app.run(debug=True)

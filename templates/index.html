@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,8 +7,20 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css">
 
+    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
+<script>
+document.getElementById('checkSitesButton').addEventListener('click', function() {
+    var icon = this.querySelector('i.fa');
+    icon.classList.remove('fa-sync-alt');
+    icon.classList.add('fa-spinner', 'fa-spin');
+    
+    // Vous devrez trouver un moyen de détecter lorsque la mise à jour est terminée
+    // pour réinitialiser l'icône. Cela pourrait être fait via une requête AJAX
+    // ou en utilisant des WebSockets, selon votre configuration backend.
+});
+</script>
     <style>
             /* Classe pour les colonnes larges */
         .wide-column {
@@ -349,7 +361,9 @@
         .btn-secondary:hover {
             background-color: #5a6268; /* Couleur plus foncée au survol */
         }
-    
+        .btn i {
+        margin-right: 5px; /* Ajoute un peu d'espace entre l'icône et le texte */
+        }
     </style>    
 </head>
 <body>
@@ -392,9 +406,11 @@
         <div style="height: 15px;"></div>
         <div class="button-group">
             <form action="/check_all_sites" method="post">
-                <button type="submit" class="btn btn-primary">Vérifier tous les sites</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa fa-sync-alt"></i> Vérifier tous les sites
+                </button>
             </form>
-            <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary">Télécharger le modèle Excel</a>
+            <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary"> <i class="fa fa-file-excel"></i> Télécharger le modèle Excel</a>
         </div>
         <div style="height: 15px;"></div>   
                 
@@ -426,7 +442,7 @@
                     <td class="center-cell">
                         <div class="d-flex justify-content-start">
 
-                            <a href="/check_status/{{ site.id }}" class="btn btn-info table-button">Vérifier Statut</a>
+                            <a href="/check_status/{{ site.id }}" class="btn btn-info table-button"><i class="fa fa-sync-alt"></i> Vérifier Statut</a>
                              <!-- Div séparateur pour l'espace -->
                             <div style="width: 10px;"></div>
                             <!-- Ajoutez des boutons ou des liens pour éditer/supprimer ici -->
