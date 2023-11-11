@@ -10,6 +10,8 @@ from flask import render_template, redirect, url_for, request, flash
 from flask_login import login_user, logout_user, current_user
 from models import User, db
 import pandas as pd
+import aiohttp
+import asyncio
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
@@ -17,6 +19,28 @@ db.init_app(app)
 migrate = Migrate(app, db)
 login_manager = LoginManager()
 login_manager.init_app(app)
+
+# Fonctions asynchrones pour la vérification des liens
+async def fetch_status(session, url):
+    try:
+        async with session.get(url, timeout=10) as response:
+            return url, response.status
+    except Exception as e:
+        return url, None
+
+async def check_websites(websites):
+    async with aiohttp.ClientSession() as session:
+        tasks = [fetch_status(session, site.url) for site in websites]
+        results = await asyncio.gather(*tasks)
+        return results
+
+def update_website_statuses(results):
+    for url, status in results:
+        website = Website.query.filter_by(url=url).first()
+        if website:
+            website.status_code = status
+            db.session.commit()
+
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -160,24 +184,39 @@ def check_link_and_anchor(url, link_to_check, anchor_text):
 
 
 @app.route('/check_all_sites', methods=['POST'])
-def check_all_sites():
+async def check_all_sites():
     sites = Website.query.all()
-    for site in sites:
-        try:
-            response = requests.get(site.url, allow_redirects=True)
-            site.status_code = response.status_code
-            link_present = check_link_presence(response.content, site.link_to_check)
-            anchor_present = check_anchor_presence(response.content, site.anchor_text)
-            site.link_status = "Lien présent" if link_present else "URL non présente"
-            site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
-            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
-        except requests.RequestException:
-            site.status_code = None
-            site.link_status = "Erreur de vérification"
-            site.anchor_status = "Erreur de vérification"
-            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
-        db.session.commit()
+    results = await check_websites(sites)
+
+    for url, status in results:
+        site = next((site for site in sites if site.url == url), None)
+        if site:
+            site.status_code = status
+            if status == 200:
+                link_present, anchor_present = await check_link_and_anchor(site.url, site.link_to_check, site.anchor_text)
+                site.link_status = "Lien présent" if link_present else "URL non présente"
+                site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
+            else:
+                site.link_status = "Erreur de vérification"
+                site.anchor_status = "Erreur de vérification"
+            site.last_checked = datetime.utcnow()
+            db.session.commit()
+
     return redirect(url_for('index'))
+
+async def check_link_and_anchor(url, link_to_check, anchor_text):
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, allow_redirects=True) as response:
+                if response.status == 200:
+                    content = await response.text()
+                    soup = BeautifulSoup(content, 'html.parser')
+                    link_present = any(link['href'] == link_to_check for link in soup.find_all('a', href=True))
+                    anchor_present = any(anchor_text in link.text for link in soup.find_all('a'))
+                    return link_present, anchor_present
+    except Exception as e:
+        return False, False
+
 
 
 @app.route('/import', methods=['GET', 'POST'])
