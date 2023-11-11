@@ -366,6 +366,14 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         font-size: 12px; /* Réduire la taille de l'icône */
         margin-right: 5px; /* Ajoute un peu d'espace entre l'icône et le texte */
         }
+th a {
+    display: flex;
+    align-items: center;
+}
+
+th a i {
+    margin-left: 5px; /* Ajustez selon vos besoins */
+}
     </style>    
 </head>
 <body>
@@ -419,7 +427,11 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         <table class="table">
             <thead>
                 <tr>
-                    <th class="url-cell wide-column"><a href="?sort=url&order={{ 'asc' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'desc' }}">URL<i class="fas {{ 'fa-sort-up' if request.args.get('sort') == 'url' and request.args.get('order') == 'asc' else 'fa-sort-down' }}"></i></a></th>
+                    <th class="url-cell wide-column"><a href="?sort=url&order={{ 'asc' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'desc' }}">
+            URL
+            <i class="fas fa-sort-up" style="{{ 'visibility: visible;' if request.args.get('sort') == 'url' and request.args.get('order') == 'asc' else 'visibility: hidden;' }}"></i>
+            <i class="fas fa-sort-down" style="{{ 'visibility: visible;' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'visibility: hidden;' }}"></i>
+        </a></th>
                     <th class="center-cell wide-column"><a href="?sort=status_code&order={{ 'asc' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'desc' else 'desc' }}">Status<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Site <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
