@@ -35,13 +35,15 @@ async def fetch_status(session, url):
     
 async def check_websites(websites, max_concurrent_tasks=50):
     semaphore = Semaphore(max_concurrent_tasks)
+    timeout = aiohttp.ClientTimeout(total=30)  # 30 secondes pour l'ensemble de la requête
 
     async def fetch_with_limit(url):
         async with semaphore:
             return await fetch_status(session, url)
 
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(timeout=timeout) as session:
         tasks = [fetch_with_limit(site.url) for site in websites]
+        print("URLs à vérifier:", [site.url for site in websites])
         results = await asyncio.gather(*tasks)
         return results
 
@@ -57,12 +59,6 @@ async def fetch_with_retry(session, url, max_retries=3):
             else:
                 return url, 'Échec après plusieurs tentatives'
 
-async def check_websites(websites):
-    timeout = aiohttp.ClientTimeout(total=30)  # 30 secondes pour l'ensemble de la requête
-    async with aiohttp.ClientSession() as session:
-        tasks = [fetch_status(session, site.url) for site in websites]
-        results = await asyncio.gather(*tasks)
-        return results
 
 def update_website_statuses(results):
     for url, status in results:
@@ -255,12 +251,18 @@ def import_data():
         file = request.files['file']
         if file:
             df = pd.read_excel(file)
+
+            # Convertir les noms de colonnes en minuscules
+            df.columns = [col.lower() for col in df.columns]
+
             for index, row in df.iterrows():
+                # Utiliser des noms de clés en minuscules pour accéder aux valeurs
                 new_site = Website(url=row['url'], tag=row['tag'], link_to_check=row['link_to_check'], anchor_text=row['anchor_text'])
                 db.session.add(new_site)
             db.session.commit()
             return redirect(url_for('index'))
     return render_template('import.html')
+
 
 
 if __name__ == '__main__':

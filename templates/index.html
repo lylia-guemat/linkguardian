@@ -15,7 +15,7 @@
             min-width: 180px; /* Ajustez cette valeur selon vos besoins */
         }
 
-        /* Classe pour les colonnes moyennes */
+        /* Classe pour les colonnes moyennes */ 
         .medium-column {
             min-width: 150px; /* Ajustez cette valeur selon vos besoins */
         }
@@ -232,8 +232,7 @@
         th a:hover {
             text-decoration: underline; /* Soulignement au survol */
         }
-
-
+        
     </style>
     <style>
         .form-inline {
@@ -329,8 +328,28 @@
             position: relative;
             height: 60px; /* ou la hauteur que vous souhaitez */
         }
+        .button-group {
+            display: flex;
+            align-items: center;
+            gap: 10px; /* Espace entre les boutons */
+        }
 
-  
+        .button-group .btn {
+            padding: 10px 15px;
+            text-decoration: none;
+            color: white;
+            border-radius: 5px;
+            /* Ajoutez d'autres styles de bouton ici si nécessaire */
+        }
+
+        .btn-secondary {
+            background-color: #6c757d; /* Couleur pour le bouton secondaire */
+        }
+
+        .btn-secondary:hover {
+            background-color: #5a6268; /* Couleur plus foncée au survol */
+        }
+    
     </style>    
 </head>
 <body>
@@ -371,10 +390,14 @@
             </div>
         </form>
         <div style="height: 15px;"></div>
-        <form action="/check_all_sites" method="post">
-            <button type="submit" class="btn btn-primary">Vérifier tous les sites</button>
-        </form>
-        <div style="height: 10px;"></div>
+        <div class="button-group">
+            <form action="/check_all_sites" method="post">
+                <button type="submit" class="btn btn-primary">Vérifier tous les sites</button>
+            </form>
+            <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary">Télécharger le modèle Excel</a>
+        </div>
+        <div style="height: 15px;"></div>   
+                
         <table class="table">
             <thead>
                 <tr>
