@@ -377,11 +377,54 @@ th a i {
     </style>    
 </head>
 <body>
+    
     <div class="container">
-        <div class="header">
-               <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="logo">
-            <h1>Monitoring des Backlinks</h1>
-        </div>
+        <!-- Barre de navigation avec les liens -->
+        <nav class="navbar navbar-expand-lg navbar-light bg-light">
+            <div class="container-fluid">
+                <!-- Logo et nom de l'outil alignés verticalement -->
+                <a class="navbar-brand" href="/">
+                    <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="me-2" style="height: 40px;">
+                    LinkGuardian
+                </a>
+                <!-- Menu déroulant pour les liens de navigation -->
+                <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                    <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                        <li class="nav-item">
+                            <a class="nav-link active" aria-current="page" href="/">Accueil</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/configuration">Configuration</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('logout') }}">Se Déconnecter</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+            <!-- Bouton pour le menu responsive -->
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <!-- Éléments du menu -->
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link active" aria-current="page" href="/">Accueil</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/configuration">Configuration</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('logout') }}">Se Déconnecter</a>
+                    </li>
+                    <!-- Ajoutez ici d'autres liens si nécessaire -->
+                </ul>
+            </div>
+        </nav>
         <form action="/add_site" method="post" class="my-3 form-inline">
             <div class="form-group">
                 <input type="text" name="url" placeholder="Enter URL" required>

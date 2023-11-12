@@ -15,8 +15,7 @@ import aiohttp
 import asyncio
 from asyncio import Semaphore
 from apscheduler.schedulers.background import BackgroundScheduler
-
-
+from flask_login import logout_user
 
 
 app = Flask(__name__)
@@ -324,6 +323,10 @@ def check_all_sites_weekly():
         asyncio.set_event_loop(loop)
         loop.run_until_complete(check_all_sites())
 
+@app.route('/logout')
+def logout():
+    logout_user()
+    return redirect(url_for('login'))  # Redirige vers la page de connexion après la déconnexion
 
 
 if __name__ == '__main__':
