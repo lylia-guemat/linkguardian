@@ -1,6 +1,7 @@
 from flask import Flask
 from database import db
 from flask_migrate import Migrate
+from flask_login import login_required
 import requests
 from models import Website
 from bs4 import BeautifulSoup
@@ -15,12 +16,22 @@ import asyncio
 from asyncio import Semaphore
 from apscheduler.schedulers.background import BackgroundScheduler
 
+
+
+
 app = Flask(__name__)
+app.secret_key = 'dfsdfsdfdfsdfsdfsdfsdfsdfsdfsdffsd'  # Remplacez ceci par une clé secrète réelle
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
 db.init_app(app)
 migrate = Migrate(app, db)
 login_manager = LoginManager()
+login_manager.login_view = 'login'  # Le nom de la fonction de vue de connexion
 login_manager.init_app(app)
+
+
+
+
+
 
 # Fonctions asynchrones pour la vérification des liens
 async def fetch_status(session, url):
@@ -101,7 +112,7 @@ def signup():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('index'))
+        return redirect(url_for('index.html'))
 
     if request.method == 'POST':
         username = request.form.get('username')
@@ -131,6 +142,7 @@ def add_site():
 
 
 @app.route('/')
+@login_required  # Ce décorateur protège la route
 def index():
     sort_by = request.args.get('sort', 'url')
     filter_status = request.args.get('status')
