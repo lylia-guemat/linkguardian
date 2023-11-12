@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connexion</title>
+    <title>Connexion - LinkGuardian</title>
     <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" rel="stylesheet">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <style>
@@ -20,21 +20,25 @@
             border-radius: 10px;
             box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
             min-width: 300px;
+            text-align: center; /* Centre le contenu */
         }
         .form-title {
             margin-bottom: 20px;
-            text-align: center;
         }
-        .btn-custom {
-            background-color: #5A6268;
-            border-color: #5A6268;
+        .logo {
+            width: 100px; /* Ajustez selon la taille souhaitée */
+            margin-bottom: 10px; /* Espace entre le logo et le titre */
         }
     </style>
 </head>
 <body>
     <div class="form-container">
+        <!-- Section pour le logo et le nom -->
+        <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo LinkGuardian" class="logo">
+        <h2>LinkGuardian</h2>
+
         <h2 class="form-title">Connexion</h2>
-        <form action="{{ url_for('login') }}" method="post">
+        <form action="{{ url_for('signup') }}" method="post">
             <div class="form-group">
                 <label for="username">Nom d'utilisateur</label>
                 <input type="text" class="form-control" id="username" name="username" required>
@@ -43,7 +47,8 @@
                 <label for="password">Mot de passe</label>
                 <input type="password" class="form-control" id="password" name="password" required>
             </div>
-            <button type="submit" class="btn btn-custom btn-block">Se connecter</button>
+            <button type="submit" class="btn btn-primary btn-block" style="background-color: #5A6268; border-color: #5A6268;">Connexion</button>
+
         </form>
     </div>
 
