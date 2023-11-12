@@ -9,6 +9,7 @@ from datetime import datetime
 from flask_login import LoginManager, UserMixin
 from flask import render_template, redirect, url_for, request, flash
 from flask_login import login_user, logout_user, current_user
+from flask import current_app
 from models import User, db
 import pandas as pd
 import aiohttp
