@@ -17,6 +17,7 @@ import asyncio
 from asyncio import Semaphore
 from apscheduler.schedulers.background import BackgroundScheduler
 from flask_login import logout_user
+from requests.exceptions import RequestException
 
 
 app = Flask(__name__)
@@ -79,6 +80,25 @@ def update_website_statuses(results):
             website.status_code = status
             db.session.commit()
 
+def perform_check_status(site_id):
+    site = Website.query.get(site_id)
+    if site:
+        try:
+            response = requests.get(site.url, allow_redirects=True)
+            site.status_code = response.status_code
+            link_present = check_link_presence(response.content, site.link_to_check)
+            anchor_present = check_anchor_presence(response.content, site.anchor_text)
+            site.link_status = "Lien présent" if link_present else "Lien absent"
+            site.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
+            site.last_checked = datetime.utcnow()
+            db.session.commit()
+        except RequestException as e:
+            site.status_code = None
+            site.link_status = "Erreur de vérification"
+            site.anchor_status = "Erreur de vérification"
+            site.last_checked = datetime.utcnow()
+            db.session.commit()
+
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -131,15 +151,17 @@ def login():
 @app.route('/add_site', methods=['POST'])
 def add_site():
     url = request.form.get('url')
-    tag = request.form.get('tag').lower()  # Convertir le tag en minuscules
+    tag = request.form.get('tag').lower()
     link_to_check = request.form.get('link_to_check')
     anchor_text = request.form.get('anchor_text')
+
     if url:
         new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text)
         db.session.add(new_site)
-        db.session.commit()
-    return redirect(url_for('index'))
+        db.session.commit()  # Commit pour obtenir l'ID du nouveau site
+        perform_check_status(new_site.id)  # Appel de la fonction de vérification
 
+    return redirect(url_for('index'))
 
 @app.route('/')
 @login_required  # Ce décorateur protège la route
@@ -174,26 +196,11 @@ def index():
 
 
 @app.route('/check_status/<int:site_id>')
+@app.route('/check_status/<int:site_id>', methods=['GET', 'POST'])
 def check_status(site_id):
-    site = Website.query.get(site_id)
-    if site:
-        try:
-            response = requests.get(site.url, allow_redirects=True)
-            site.status_code = response.status_code
-            link_present = check_link_presence(response.content, site.link_to_check)
-            anchor_present = check_anchor_presence(response.content, site.anchor_text)
-            site.link_status = "Lien présent" if link_present else "URL non présente"
-            site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
-            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
-            
-            print(f"Link Status: {site.link_status}, Anchor Status: {site.anchor_status}")
-        except requests.RequestException:
-            site.status_code = None
-            site.link_status = "Erreur de vérification"
-            site.anchor_status = "Erreur de vérification"
-            site.last_checked = datetime.utcnow()  # Enregistrez la date et l'heure actuelles
-        db.session.commit()
+    perform_check_status(site_id)
     return redirect(url_for('index'))
+
 
 
 def check_link_presence(html_content, link_to_check):
