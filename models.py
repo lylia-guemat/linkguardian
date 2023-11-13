@@ -9,6 +9,7 @@ class Website(db.Model):
     url = db.Column(db.String(250), nullable=False)
     status_code = db.Column(db.Integer, nullable=True)
     tag = db.Column(db.String(50), nullable=True)  # pour les tag
+    source_plateforme = db.Column(db.String(100))
     link_to_check = db.Column(db.String(250), nullable=True)
     anchor_text = db.Column(db.String(250), nullable=True)
     link_status = db.Column(db.String(250), nullable=True)
@@ -28,3 +29,9 @@ class User(UserMixin,db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+    
+
+class Configuration(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    sms_enabled = db.Column(db.Boolean, default=False)
+    phone_number = db.Column(db.String(20), nullable=True)

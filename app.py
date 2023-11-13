@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, render_template, request, redirect, url_for, flash
 from database import db
 from flask_migrate import Migrate
 from flask_login import login_required
@@ -10,7 +10,7 @@ from flask_login import LoginManager, UserMixin
 from flask import render_template, redirect, url_for, request, flash
 from flask_login import login_user, logout_user, current_user
 from flask import current_app
-from models import User, db
+from models import User, db, Configuration
 import pandas as pd
 import aiohttp
 import asyncio
@@ -18,6 +18,11 @@ from asyncio import Semaphore
 from apscheduler.schedulers.background import BackgroundScheduler
 from flask_login import logout_user
 from requests.exceptions import RequestException
+import urllib.request
+import urllib.parse
+from flask import jsonify, request
+
+
 
 
 app = Flask(__name__)
@@ -31,6 +36,15 @@ login_manager.init_app(app)
 
 
 
+@app.route('/update-platform-name', methods=['POST'])
+def update_platform_name():
+    data = request.json
+    site = Website.query.get(data['siteId'])
+    if site:
+        site.platform_name = data['platformName']
+        db.session.commit()
+        return jsonify({"message": "Mise à jour réussie"})
+    return jsonify({"message": "Site non trouvé"}), 404
 
 
 
@@ -154,9 +168,11 @@ def add_site():
     tag = request.form.get('tag').lower()
     link_to_check = request.form.get('link_to_check')
     anchor_text = request.form.get('anchor_text')
+    source_plateforme=request.form.get('source_plateforme')
+
 
     if url:
-        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text)
+        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text, source_plateforme=source_plateforme)
         db.session.add(new_site)
         db.session.commit()  # Commit pour obtenir l'ID du nouveau site
         perform_check_status(new_site.id)  # Appel de la fonction de vérification
@@ -335,6 +351,29 @@ def check_all_sites_weekly():
 def logout():
     logout_user()
     return redirect(url_for('login'))  # Redirige vers la page de connexion après la déconnexion
+
+#configuration de la page Configuration
+# Route pour afficher la page de configuration
+@app.route('/configuration', methods=['GET', 'POST'])
+@login_required
+def configuration():
+    if request.method == 'POST':
+        sms_enabled = request.form.get('sms_enabled') == 'on'
+        phone_number = request.form.get('phone_number')
+        # Ici, sauvegardez les configurations dans votre base de données
+        # Par exemple, supposons qu'il y ait une seule instance de configuration
+        config = Configuration.query.first()
+        if not config:
+            config = Configuration()
+            db.session.add(config)
+        config.sms_enabled = sms_enabled
+        config.phone_number = phone_number
+        db.session.commit()
+        flash('Configuration sauvegardée avec succès.')
+        return redirect(url_for('configuration'))
+    else:
+        config = Configuration.query.first()
+        return render_template('configuration.html', config=config)
 
 
 if __name__ == '__main__':

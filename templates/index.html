@@ -8,6 +8,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css">
 
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
 <script>
@@ -366,14 +367,19 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         font-size: 12px; /* Réduire la taille de l'icône */
         margin-right: 5px; /* Ajoute un peu d'espace entre l'icône et le texte */
         }
-th a {
-    display: flex;
-    align-items: center;
-}
+        th a {
+            display: flex;
+            align-items: center;
+        }
 
-th a i {
-    margin-left: 5px; /* Ajustez selon vos besoins */
-}
+        th a i {
+            margin-left: 5px; /* Ajustez selon vos besoins */
+        }
+        .fa-external-link-alt {
+        color: #6C757D; /* Couleur de l'icône */
+        margin-left: 5px;
+        font-size: 70%; /* Espace entre le texte et l'icône */
+        }
     </style>    
 </head>
 <body>
@@ -392,6 +398,9 @@ th a i {
                     <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
                         <li class="nav-item">
                             <a class="nav-link active" aria-current="page" href="/">Accueil</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" aria-current="page" href="/dashboard">Dashboard</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="/configuration">Configuration</a>
@@ -419,6 +428,13 @@ th a i {
                 <option value="promocroisiere">Promocroisière</option>
             </select>
             </div>
+            <label for="source_plateforme">Plateforme de linking :</label>
+                <select name="source_plateforme" id="source_plateforme">
+                    <option value="linking_platform">Soumettre</option>
+                    <option value="personal_contact">Linkuma</option>
+                    <option value="personal_contact">autre</option>
+                    <!-- Ajoutez d'autres options si nécessaire -->
+                </select>
             <!-- Nouveaux champs pour l'URL du lien et l'ancre textuelle -->
             <div class="form-group">
             <input type="text" name="link_to_check" class="form-control"  placeholder="Enter Link URL">
@@ -457,6 +473,7 @@ th a i {
         </a></th>
                     <th class="center-cell wide-column"><a href="?sort=status_code&order={{ 'asc' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'desc' else 'desc' }}">Status<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Site <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                    <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Plateforme <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                     <th class="center-cell wide-column"><a href="?sort=last_checked&order={{ 'asc' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'desc' else 'desc' }}">Dernière vérification<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
@@ -466,13 +483,14 @@ th a i {
             <tbody>
                 {% for site in sites %}
                 <tr>
-                    <td class="url-cell">{{ site.url }}</td>
+                    <td class="url-cell">{{ site.url }}<a href="{{ site.url }}" target="_blank"><i class="fas fa-external-link-alt"></i></a></td>
                     <td class="center-cell">{{ site.status_code }}</td>
                     
                     <td class="center-cell">
                         <!-- Affichage du tag avec style conditionnel -->
                         <span  class="tag" style="color: white; background-color: {{ site.tag | tag_color }}">{{ site.tag }}</span>
                     </td>
+                    <td>{{ site.source_tag }}</td>
                     <td><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
                     <td><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}"" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
                     <td class="center-cell">{{ site.last_checked.strftime('%d-%m-%Y %H:%M:%S') if site.last_checked else 'Jamais vérifié' }}</td>
