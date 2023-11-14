@@ -22,6 +22,25 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
     // ou en utilisant des WebSockets, selon votre configuration backend.
 });
 </script>
+ <style>
+        /* Styles existants */
+        /* ... */
+
+        /* Media Queries pour le responsive design */
+        @media (max-width: 768px) {
+            .wide-column, .medium-column, .narrow-column {
+                min-width: 100%;
+            }
+            .form-inline, .flex-container {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .table {
+                display: block;
+                overflow-x: auto;
+            }
+        }
+    </style>
     <style>
             /* Classe pour les colonnes larges */
         .wide-column {
@@ -384,136 +403,139 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
 </head>
 <body>
     
-    <div class="container">
-        <!-- Barre de navigation avec les liens -->
-        <nav class="navbar navbar-expand-lg navbar-light bg-light">
-            <div class="container-fluid">
-                <!-- Logo et nom de l'outil alignés verticalement -->
-                <a class="navbar-brand" href="/">
-                    <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="me-3  " style="height: 40px;">
-                    LinkGuardian
-                </a>
-                <!-- Menu déroulant pour les liens de navigation -->
-                <div class="collapse navbar-collapse" id="navbarSupportedContent">
-                    <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
-                        <li class="nav-item">
-                            <a class="nav-link active" aria-current="page" href="/">Accueil</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link active" aria-current="page" href="/dashboard">Dashboard</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/configuration">Configuration</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('logout') }}">Se Déconnecter</a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </nav>
+    <div class="container-fluid">
         <div class="row">
             <div class="col-12">
-        <form action="/add_site" method="post" class="my-3 form-inline">
-            <div class="form-group">
-                <input type="text" name="url" placeholder="Enter URL" required>
-                <!-- Nouveau champ de sélection pour le tag -->
-            </div>
-            <div class="form-control">
-            <select name="tag">
-                <option value="promovacances">Promovacances</option>
-                <option value="fram">Fram</option>
-                <option value="abcroisiere">Abcroisiere</option>
-                <option value="partirpascher">Partirpascher</option>
-                <option value="promocroisiere">Promocroisière</option>
-            </select>
-            </div>
-            <label for="source_plateforme">Plateforme de linking :</label>
-                <select name="source_plateforme" id="source_plateforme">
-                    <option value="linking_platform">Soumettre</option>
-                    <option value="personal_contact">Linkuma</option>
-                    <option value="personal_contact">autre</option>
-                    <!-- Ajoutez d'autres options si nécessaire -->
+            <!-- Barre de navigation avec les liens -->
+            <nav class="navbar navbar-expand-lg navbar-light bg-light">
+                <div class="container-fluid">
+                    <!-- Logo et nom de l'outil alignés verticalement -->
+                    <a class="navbar-brand" href="/">
+                        <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="me-3  " style="height: 40px;">
+                        LinkGuardian
+                    </a>
+                    <!-- Menu déroulant pour les liens de navigation -->
+                    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                        <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                            <li class="nav-item">
+                                <a class="nav-link active" aria-current="page" href="/">Accueil</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link active" aria-current="page" href="/dashboard">Dashboard</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="/configuration">Configuration</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('logout') }}">Se Déconnecter</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </nav>
+            <div class="row">
+                <div class="col-12">
+            <form action="/add_site" method="post" class="my-3 form-inline">
+                <div class="form-group">
+                    <input type="text" name="url" placeholder="Enter URL" required>
+                    <!-- Nouveau champ de sélection pour le tag -->
+                </div>
+                <div class="form-control">
+                <select name="tag">
+                    <option value="promovacances">Promovacances</option>
+                    <option value="fram">Fram</option>
+                    <option value="abcroisiere">Abcroisiere</option>
+                    <option value="partirpascher">Partirpascher</option>
+                    <option value="promocroisiere">Promocroisière</option>
                 </select>
-            <!-- Nouveaux champs pour l'URL du lien et l'ancre textuelle -->
-            <div class="form-group">
-            <input type="text" name="link_to_check" class="form-control"  placeholder="Enter Link URL">
-            </div>
-            <div class="form-group">
-            <input type="text" name="anchor_text" class="form-control"  placeholder="Enter Anchor Text">
-            </div>
-            <button type="submit" class="btn btn-primary">Ajouter Site</button>
-        </form>
-        <form method="post" action="{{ url_for('import_data') }}" enctype="multipart/form-data" class="form-style">
-            <div class="form-group flex-container">
-                <label for="fileUpload" class="form-label">Choisir un fichier Excel :</label>
-                <div style="width: 10px;"></div>
-                <input type="file" name="file" id="fileUpload" class="form-control">
-                <button type="submit" class="btn btn-primary">Importer</button>
-            </div>
-        </form>
-        <div style="height: 15px;"></div>
-        <div class="button-group">
-            <form action="/check_all_sites" method="post">
-                <button type="submit" class="btn btn-primary">
-                    <i class="fa fa-sync-alt"></i> Vérifier tous les sites
-                </button>
+                </div>
+                <label for="source_plateforme">Plateforme de linking :</label>
+                    <select name="source_plateforme" id="source_plateforme">
+                        <option value="linking_platform">Soumettre</option>
+                        <option value="personal_contact">Linkuma</option>
+                        <option value="personal_contact">autre</option>
+                        <!-- Ajoutez d'autres options si nécessaire -->
+                    </select>
+                <!-- Nouveaux champs pour l'URL du lien et l'ancre textuelle -->
+                <div class="form-group">
+                <input type="text" name="link_to_check" class="form-control"  placeholder="Enter Link URL">
+                </div>
+                <div class="form-group">
+                <input type="text" name="anchor_text" class="form-control"  placeholder="Enter Anchor Text">
+                </div>
+                <button type="submit" class="btn btn-primary">Ajouter Site</button>
             </form>
-            <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary"> <i class="fa fa-file-excel"></i> Télécharger le modèle Excel</a>
-        </div>
-        <div style="height: 15px;"></div>   
-                
-        <table class="table">
-            <thead>
-                <tr>
-                    <th class="url-cell wide-column"><a href="?sort=url&order={{ 'asc' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'desc' }}">
-            URL
-            <i class="fas fa-sort-up" style="{{ 'visibility: visible;' if request.args.get('sort') == 'url' and request.args.get('order') == 'asc' else 'visibility: hidden;' }}"></i>
-            <i class="fas fa-sort-down" style="{{ 'visibility: visible;' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'visibility: hidden;' }}"></i>
-        </a></th>
-                    <th class="center-cell wide-column"><a href="?sort=status_code&order={{ 'asc' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'desc' else 'desc' }}">Status<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                    <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Site <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                    <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Plateforme <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                    <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                    <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                    <th class="center-cell wide-column"><a href="?sort=last_checked&order={{ 'asc' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'desc' else 'desc' }}">Dernière vérification<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                    <th class="center-cell wide-column">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for site in sites %}
-                <tr>
-                    <td class="url-cell">{{ site.url }}<a href="{{ site.url }}" target="_blank"><i class="fas fa-external-link-alt"></i></a></td>
-                    <td class="center-cell">{{ site.status_code }}</td>
-                    
-                    <td class="center-cell">
-                        <!-- Affichage du tag avec style conditionnel -->
-                        <span  class="tag" style="color: white; background-color: {{ site.tag | tag_color }}">{{ site.tag }}</span>
-                    </td>
-                    <td>{{ site.source_tag }}</td>
-                    <td><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
-                    <td><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}"" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
-                    <td class="center-cell">{{ site.last_checked.strftime('%d-%m-%Y %H:%M:%S') if site.last_checked else 'Jamais vérifié' }}</td>
-                    <td class="center-cell">
-                        <div class="d-flex justify-content-start">
+            <form method="post" action="{{ url_for('import_data') }}" enctype="multipart/form-data" class="form-style">
+                <div class="form-group flex-container">
+                    <label for="fileUpload" class="form-label">Choisir un fichier Excel :</label>
+                    <div style="width: 10px;"></div>
+                    <input type="file" name="file" id="fileUpload" class="form-control">
+                    <button type="submit" class="btn btn-primary">Importer</button>
+                </div>
+            </form>
+            <div style="height: 15px;"></div>
+            <div class="button-group">
+                <form action="/check_all_sites" method="post">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-sync-alt"></i> Vérifier tous les sites
+                    </button>
+                </form>
+                <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary"> <i class="fa fa-file-excel"></i> Télécharger le modèle Excel</a>
+            </div>
+            <div style="height: 15px;"></div>   
+            <div class="table-responsive"> <!-- Conteneur pour le tableau responsive -->        
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th class="url-cell wide-column"><a href="?sort=url&order={{ 'asc' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'desc' }}">
+                    URL
+                    <i class="fas fa-sort-up" style="{{ 'visibility: visible;' if request.args.get('sort') == 'url' and request.args.get('order') == 'asc' else 'visibility: hidden;' }}"></i>
+                    <i class="fas fa-sort-down" style="{{ 'visibility: visible;' if request.args.get('sort') == 'url' and request.args.get('order') == 'desc' else 'visibility: hidden;' }}"></i>
+                </a></th>
+                            <th class="center-cell wide-column"><a href="?sort=status_code&order={{ 'asc' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'desc' else 'desc' }}">Status<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                            <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Site <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                            <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Plateforme <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                            <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                            <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                            <th class="center-cell wide-column"><a href="?sort=last_checked&order={{ 'asc' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'desc' else 'desc' }}">Dernière vérification<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                            <th class="center-cell wide-column">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for site in sites %}
+                        <tr>
+                            <td class="url-cell">{{ site.url }}<a href="{{ site.url }}" target="_blank"><i class="fas fa-external-link-alt"></i></a></td>
+                            <td class="center-cell">{{ site.status_code }}</td>
+                            
+                            <td class="center-cell">
+                                <!-- Affichage du tag avec style conditionnel -->
+                                <span  class="tag" style="color: white; background-color: {{ site.tag | tag_color }}">{{ site.tag }}</span>
+                            </td>
+                            <td>{{ site.source_tag }}</td>
+                            <td><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
+                            <td><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}"" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
+                            <td class="center-cell">{{ site.last_checked.strftime('%d-%m-%Y %H:%M:%S') if site.last_checked else 'Jamais vérifié' }}</td>
+                            <td class="center-cell">
+                                <div class="d-flex justify-content-start">
 
-                            <a href="/check_status/{{ site.id }}" class="btn btn-info table-button"><i class="fa fa-sync-alt"></i> Vérifier Statut</a>
-                             <!-- Div séparateur pour l'espace -->
-                            <div style="width: 10px;"></div>
-                            <!-- Ajoutez des boutons ou des liens pour éditer/supprimer ici -->
-                            <form action="{{ url_for('delete_site', site_id=site.id) }}" method="post">
-                                <button type="submit" class="btn btn-danger delete-button">Supprimer</button>
-                            </form>
-                        </div>
-                    </td>
+                                    <a href="/check_status/{{ site.id }}" class="btn btn-info table-button"><i class="fa fa-sync-alt"></i> Vérifier Statut</a>
+                                    <!-- Div séparateur pour l'espace -->
+                                    <div style="width: 10px;"></div>
+                                    <!-- Ajoutez des boutons ou des liens pour éditer/supprimer ici -->
+                                    <form action="{{ url_for('delete_site', site_id=site.id) }}" method="post">
+                                        <button type="submit" class="btn btn-danger delete-button">Supprimer</button>
+                                    </form>
+                                </div>
+                            </td>
+                            
+                        </tr>
+                        {% endfor %}
+                    </tbody>
                     
-                </tr>
-                {% endfor %}
-            </tbody>
-            
-        </table>
-        <div style="height: 15px;"></div>
-    </div>
+                </table>
+            </div>
+            <div style="height: 15px;"></div>
+        </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
