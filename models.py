@@ -15,6 +15,12 @@ class Website(db.Model):
     link_status = db.Column(db.String(250), nullable=True)
     anchor_status = db.Column(db.String(250), nullable=True)
     last_checked = db.Column(db.DateTime, nullable=True)  # date de la dernière vérification
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
+    page_value = db.Column(db.Integer)
+    page_trust = db.Column(db.Integer)
+    bas = db.Column(db.Integer)
+    backlinks_external = db.Column(db.Integer)
+    num_outlinks_ext = db.Column(db.Integer)
 
     def __repr__(self):
         return f'<Website {self.url}>'

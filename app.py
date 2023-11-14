@@ -21,6 +21,9 @@ from requests.exceptions import RequestException
 import urllib.request
 import urllib.parse
 from flask import jsonify, request
+from queue import Queue
+import time
+from threading import Thread
 
 
 
@@ -116,7 +119,7 @@ def perform_check_status(site_id):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return db.session.get(User, int(user_id))
 
 
 @app.route('/signup', methods=['GET', 'POST'])
@@ -146,7 +149,7 @@ def signup():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('index.html'))
+        return redirect(url_for('index'))
 
     if request.method == 'POST':
         username = request.form.get('username')
@@ -172,7 +175,7 @@ def add_site():
 
 
     if url:
-        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text, source_plateforme=source_plateforme)
+        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text, source_plateforme=source_plateforme, user_id=current_user.id)
         db.session.add(new_site)
         db.session.commit()  # Commit pour obtenir l'ID du nouveau site
         perform_check_status(new_site.id)  # Appel de la fonction de vérification
@@ -203,9 +206,9 @@ def index():
         query = query.filter_by(tag=filter_tag)
 
     # Récupérer les sites filtrés et triés
-    sites = query.order_by(getattr(Website, sort_by).asc()).all()
+    sites = Website.query.filter_by(user_id=current_user.id).all()
 
-    return render_template('index.html', sites=sites)
+    return render_template('index.html', sites=sites, username=current_user.username)
 
 
 
@@ -296,33 +299,47 @@ async def check_link_and_anchor(url, link_to_check, anchor_text):
 
 # route pour l'upload de fichier excel contenant les sites à vérifier
 @app.route('/import', methods=['GET', 'POST'])
-async def import_data():
+def import_data():
     if request.method == 'POST':
         file = request.files['file']
         if file:
+            # Convertir le fichier Excel en DataFrame pandas
             df = pd.read_excel(file)
-            # Convertir les noms des colonnes en minuscules
-            df.columns = [col.lower() for col in df.columns]
+            df.columns = [col.lower() for col in df.columns]  # Convertir les noms des colonnes en minuscules
 
+            # Initialiser une liste pour stocker les objets Website
             new_sites = []
             for index, row in df.iterrows():
-                # Utiliser des noms de colonnes en minuscules
+                # Extraire les informations de chaque ligne
                 url = row.get('url', '')
                 tag = row.get('tag', '').lower()
                 link_to_check = row.get('link_to_check', '')
                 anchor_text = row.get('anchor_text', '')
 
                 if url:  # Assurez-vous que l'URL n'est pas vide
-                    new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text)
-                    db.session.add(new_site)
-                    new_sites.append(new_site)
-            db.session.commit()
+                    # Créer un nouvel objet Website
+                    new_site = Website(
+                        url=url,
+                        tag=tag,
+                        link_to_check=link_to_check,
+                        anchor_text=anchor_text,
+                        user_id=current_user.id  # Assurez-vous que current_user est importé et utilisé correctement
+                    )
+                    db.session.add(new_site)  # Ajouter le nouvel objet Website à la session de la base de données
+                    new_sites.append(new_site)  # Ajouter le nouvel objet Website à la liste des nouveaux sites
 
-            # Vérifier les nouveaux sites
-            await check_and_update_sites(new_sites)
+                    # Ajouter l'URL à la file d'attente pour traitement asynchrone
+                    url_queue.put(url)
 
+            db.session.commit()  # Valider les changements dans la base de données
+
+            flash("Toutes les URLs ont été ajoutées à la file d'attente pour traitement", "success")
             return redirect(url_for('index'))
+        else:
+            flash('Aucun fichier sélectionné', 'error')
+
     return render_template('import.html')
+
 
 # Fonction pour vérifier les sites et mettre à jour les résultats dans la base de données depuis le fichier excel
 async def check_and_update_sites(sites):
@@ -374,6 +391,67 @@ def configuration():
     else:
         config = Configuration.query.first()
         return render_template('configuration.html', config=config)
+
+# Créez une file d'attente qui sera utilisée pour stocker les demandes d'API
+url_queue = Queue()
+#Api babbar.tech
+def fetch_url_data(url_to_check):
+    payload = {
+        "url": url_to_check
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": "Karavel SAS"  # Utilisez votre véritable clé d'API
+    }
+    
+    try:
+        response = requests.post('https://api.babbar.tech/url/overview/main', json=payload, headers=headers)
+        print(f"Statut de la réponse de l'API : {response.status_code}")
+        if response.status_code == 200:
+            data = response.json()
+            print(f"Données reçues de l'API pour {url_to_check}: {data}")
+            # Mise à jour de la base de données avec les nouvelles valeurs
+            site = Website.query.filter_by(url=url_to_check).first()
+            if site:
+                site.page_value = data.get('pageValue', 0)
+                site.page_trust = data.get('pageTrust', 0)
+                site.bas = data.get('babbarAuthorityScore', 0)
+                site.backlinks_external = data.get('backlinksExternal', 0)
+                site.num_outlinks_ext = data.get('numOutLinksExt', 0)
+                db.session.commit()
+                print(f"Données mises à jour avec succès pour {url_to_check}")
+        else:
+            print(f"Échec de la récupération des données pour {url_to_check} : {response.status_code}")
+    except requests.exceptions.RequestException as e:
+        print(f"Erreur de requête pour {url_to_check} : {e}")
+
+
+
+
+#Systeme de queue pour l'api babbar.tech
+@app.route('/add_url_to_queue', methods=['POST'])
+def add_url_to_queue():
+    url_to_check = request.form.get('url_to_check')
+    if url_to_check:
+        url_queue.put(url_to_check)
+        print(f"URL ajoutée à la file d'attente: {url_to_check}") 
+        return jsonify({"message": "URL ajoutée à la file d'attente"}), 200
+    return jsonify({"message": "Aucune URL fournie"}), 400
+
+
+def process_url_queue():
+    while True:
+        if not url_queue.empty():
+            url_to_check = url_queue.get()
+            print(f"Traitement de l'URL: {url_to_check}")
+            fetch_url_data(url_to_check)  # Votre fonction existante pour appeler l'API
+            url_queue.task_done()  # Marque la tâche comme terminée
+            time.sleep(60)  # Attendez 60 secondes ou le temps approprié selon votre limite d'API
+        else:
+            time.sleep(10)  # Si la file d'attente est vide, vérifiez à nouveau après un court délai
+
+# Lancez la fonction de traitement en arrière-plan
+Thread(target=process_url_queue).start()
 
 
 if __name__ == '__main__':
