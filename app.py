@@ -115,6 +115,8 @@ def perform_check_status(site_id):
             site.link_status = "Erreur de vérification"
             site.anchor_status = "Erreur de vérification"
             site.last_checked = datetime.utcnow()
+            # Maintenant, nous mettons également à jour les données de Babbar
+            fetch_url_data(site.url, async_mode=False)
             db.session.commit()
 
 
@@ -242,15 +244,29 @@ def index():
 
     return render_template('index.html', sites=sites, username=current_user.username)
 
+@app.route('/update_babbar_data')
+@login_required
+def update_babbar_data():
+    # Sélectionnez tous les sites sans données Babbar
+    sites_to_update = Website.query.filter_by(page_value=None).all()
+
+    for site in sites_to_update:
+        fetch_url_data(site.url, async_mode=False)
+        db.session.commit()  # Vous pouvez choisir de commit après chaque mise à jour ou en dehors de la boucle pour toutes les mises à jour en une fois
+
+    return redirect(url_for('index'))
 
 
 
-
-@app.route('/check_status/<int:site_id>')
 @app.route('/check_status/<int:site_id>', methods=['GET', 'POST'])
 def check_status(site_id):
-    perform_check_status(site_id)
+    site = Website.query.get(site_id)
+    if site:
+        perform_check_status(site.id)  # Cette fonction devrait déjà vérifier le statut du lien et l'ancre
+        fetch_url_data(site.url, async_mode=False)  # Ajoutez cet appel pour mettre à jour les données Babbar
+        db.session.commit()  # Sauvegardez tous les changements dans la base de données
     return redirect(url_for('index'))
+
 
 
 
