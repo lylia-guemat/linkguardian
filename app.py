@@ -24,7 +24,7 @@ from flask import jsonify, request
 from queue import Queue
 import time
 from threading import Thread
-
+SECONDS_BETWEEN_REQUESTS = 60 / 24 
 
 
 
@@ -171,14 +171,16 @@ def add_site():
     tag = request.form.get('tag').lower()
     link_to_check = request.form.get('link_to_check')
     anchor_text = request.form.get('anchor_text')
-    source_plateforme=request.form.get('source_plateforme')
-
+    source_plateforme = request.form.get('source_plateforme')
 
     if url:
-        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text, source_plateforme=source_plateforme, user_id=current_user.id)
+        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text,
+                           source_plateforme=source_plateforme, user_id=current_user.id)
         db.session.add(new_site)
         db.session.commit()  # Commit pour obtenir l'ID du nouveau site
-        perform_check_status(new_site.id)  # Appel de la fonction de vérification
+
+        # Appeler l'API immédiatement pour récupérer les données lors de l'ajout d'un site via le formulaire
+        fetch_url_data(url)  # Traitement synchrone
 
     return redirect(url_for('index'))
 
@@ -207,6 +209,9 @@ def index():
 
     # Récupérer les sites filtrés et triés
     sites = Website.query.filter_by(user_id=current_user.id).all()
+    for site in sites:
+        db.session.refresh(site)
+        print(site.page_value, site.page_trust, site.bas, site.backlinks_external, site.num_outlinks_ext)
 
     return render_template('index.html', sites=sites, username=current_user.username)
 
@@ -391,40 +396,64 @@ def configuration():
     else:
         config = Configuration.query.first()
         return render_template('configuration.html', config=config)
+    
+
 
 # Créez une file d'attente qui sera utilisée pour stocker les demandes d'API
 url_queue = Queue()
 #Api babbar.tech
-def fetch_url_data(url_to_check):
-    payload = {
-        "url": url_to_check
-    }
+def fetch_url_data(url_to_check, async_mode=True):
+    payload = {"url": url_to_check}
     headers = {
         "Content-Type": "application/json",
-        "Authorization": "Karavel SAS"  # Utilisez votre véritable clé d'API
+        "Authorization": "Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
     }
     
     try:
-        response = requests.post('https://api.babbar.tech/url/overview/main', json=payload, headers=headers)
+        response = requests.post('https://www.babbar.tech/api/url/overview/main', json=payload, headers=headers)
         print(f"Statut de la réponse de l'API : {response.status_code}")
+        
         if response.status_code == 200:
-            data = response.json()
-            print(f"Données reçues de l'API pour {url_to_check}: {data}")
-            # Mise à jour de la base de données avec les nouvelles valeurs
-            site = Website.query.filter_by(url=url_to_check).first()
-            if site:
-                site.page_value = data.get('pageValue', 0)
-                site.page_trust = data.get('pageTrust', 0)
-                site.bas = data.get('babbarAuthorityScore', 0)
-                site.backlinks_external = data.get('backlinksExternal', 0)
-                site.num_outlinks_ext = data.get('numOutLinksExt', 0)
+            print("Raw response content:", response.text)
+            try:
+                data = response.json()
+                print(f"Données reçues de l'API pour {url_to_check}: {data}")
+                update_website_data(url_to_check, data)
                 db.session.commit()
-                print(f"Données mises à jour avec succès pour {url_to_check}")
+                site = Website.query.filter_by(url=url_to_check).first()
+                db.session.refresh(site)
+            except ValueError:
+                print(f"La réponse ne contient pas de JSON valide: {response.text}")
         else:
             print(f"Échec de la récupération des données pour {url_to_check} : {response.status_code}")
+            print("Response text:", response.text)
+            if not async_mode:
+                time.sleep(SECONDS_BETWEEN_REQUESTS)
     except requests.exceptions.RequestException as e:
         print(f"Erreur de requête pour {url_to_check} : {e}")
+        if not async_mode:
+            time.sleep(SECONDS_BETWEEN_REQUESTS)
+    
+    if async_mode:
+        time.sleep(SECONDS_BETWEEN_REQUESTS)
 
+def update_website_data(url_to_check, data):
+    site = Website.query.filter_by(url=url_to_check).first()
+    if site:
+        # Assurez-vous que les clés utilisées ici correspondent exactement à celles fournies par l'API Babbar
+        site.page_value = data.get('pageValue', 0)
+        site.page_trust = data.get('pageTrust', 0)
+        site.bas = data.get('babbarAuthorityScore', 0)
+        site.backlinks_external = data.get('backlinksExternal', 0)
+        site.num_outlinks_ext = data.get('numOutLinksExt', 0)
+        
+        # Sauvegarder les changements dans la base de données
+        db.session.commit()
+        # Rafraîchissement de l'instance site
+        db.session.refresh(site)
+        print(f"Données mises à jour avec succès pour {url_to_check}")
+    else:
+        print(f"Aucun site trouvé pour l'URL {url_to_check}")
 
 
 
@@ -446,7 +475,7 @@ def process_url_queue():
             print(f"Traitement de l'URL: {url_to_check}")
             fetch_url_data(url_to_check)  # Votre fonction existante pour appeler l'API
             url_queue.task_done()  # Marque la tâche comme terminée
-            time.sleep(60)  # Attendez 60 secondes ou le temps approprié selon votre limite d'API
+            time.sleep(SECONDS_BETWEEN_REQUESTS) # Attendez 60 secondes ou le temps approprié selon votre limite d'API
         else:
             time.sleep(10)  # Si la file d'attente est vide, vérifiez à nouveau après un court délai
 
