@@ -24,6 +24,7 @@ from flask import jsonify, request
 from queue import Queue
 import time
 from threading import Thread
+import pytz
 SECONDS_BETWEEN_REQUESTS = 60 / 24 
 
 
@@ -207,11 +208,19 @@ def index():
     if filter_tag:
         query = query.filter_by(tag=filter_tag)
 
+    paris_timezone  = pytz.timezone('Europe/Paris')  # Crée une instance de timezone pour Paris
     # Récupérer les sites filtrés et triés
     sites = Website.query.filter_by(user_id=current_user.id).all()
     for site in sites:
         db.session.refresh(site)
+        if site.last_checked:
+            # Convertit last_checked en heure de Paris
+            utc_time = site.last_checked.replace(tzinfo=pytz.utc)
+            local_time = utc_time.astimezone(paris_timezone)
+            site.last_checked = local_time
+            
         print(site.page_value, site.page_trust, site.bas, site.backlinks_external, site.num_outlinks_ext)
+        
 
     return render_template('index.html', sites=sites, username=current_user.username)
 
