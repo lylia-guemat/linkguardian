@@ -497,7 +497,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
                 <option value="promocroisiere">Promocroisière</option>
             </select>
             </div>
-            <label for="source_plateforme">Plateforme de linking :</label>
+            <label for="source_plateforme">Source :</label>
                 <select name="source_plateforme" id="source_plateforme">
                     <option value="linking_platform">Soumettre</option>
                     <option value="personal_contact">Linkuma</option>
@@ -542,7 +542,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
             </a></th>
                         <th class="center-cell wide-column"><a href="?sort=status_code&order={{ 'asc' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'desc' else 'desc' }}">Status<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'status_code' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Site <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                        <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Plateforme <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                        <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Source <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th>Page Value</th>
