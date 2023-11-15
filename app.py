@@ -175,13 +175,31 @@ def add_site():
     source_plateforme = request.form.get('source_plateforme')
 
     if url:
-        new_site = Website(url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text,
-                           source_plateforme=source_plateforme, user_id=current_user.id)
-        db.session.add(new_site)
-        db.session.commit()  # Commit pour obtenir l'ID du nouveau site
+        # Effectuez une requête HTTP pour obtenir le contenu HTML de l'URL
+        try:
+            response = requests.get(url)
+            response.raise_for_status()  # Cela va lever une exception pour les codes de statut 4xx/5xx
+            html_content = response.text
 
-        # Appeler l'API immédiatement pour récupérer les données lors de l'ajout d'un site via le formulaire
-        fetch_url_data(url)  # Traitement synchrone
+            # Vérifiez la présence de l'URL et de l'ancre
+            link_present = check_link_presence(html_content, link_to_check)
+            anchor_present = check_anchor_presence(html_content, anchor_text)
+            
+            # Créez l'objet du site avec toutes les informations vérifiées
+            new_site = Website(
+                url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text,
+                source_plateforme=source_plateforme, user_id=current_user.id,
+                link_status="Lien présent" if link_present else "Lien absent",
+                anchor_status="Ancre présente" if anchor_present else "Ancre absente"
+            )
+            db.session.add(new_site)
+            db.session.commit()
+
+            # Maintenant que nous avons un ID pour le site, vérifiez son statut
+            perform_check_status(new_site.id)
+
+        except requests.RequestException as e:
+            flash(f'Une erreur est survenue lors de la vérification de l\'URL : {e}', 'danger')
 
     return redirect(url_for('index'))
 
@@ -218,7 +236,7 @@ def index():
             utc_time = site.last_checked.replace(tzinfo=pytz.utc)
             local_time = utc_time.astimezone(paris_timezone)
             site.last_checked = local_time
-            
+
         print(site.page_value, site.page_trust, site.bas, site.backlinks_external, site.num_outlinks_ext)
         
 
