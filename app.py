@@ -25,6 +25,7 @@ from queue import Queue
 import time
 from threading import Thread
 import pytz
+from threading import Timer
 SECONDS_BETWEEN_REQUESTS = 60 / 24 
 
 
@@ -329,7 +330,30 @@ async def check_all_sites():
             site.last_checked = datetime.utcnow()
             db.session.commit()
 
+            # Maintenant, nous mettons également à jour les données de Babbar asynchrone
+            await fetch_url_data_async(site.url)
+            # Pause pour respecter la limite de l'API
+            await asyncio.sleep(SECONDS_BETWEEN_REQUESTS)
+
     return redirect(url_for('index'))
+
+
+async def fetch_url_data_async(url_to_check):
+    payload = {"url": url_to_check}
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
+    }
+    
+    async with aiohttp.ClientSession() as session:
+        async with session.post('https://www.babbar.tech/api/url/overview/main', json=payload, headers=headers) as response:
+            if response.status == 200:
+                data = await response.json()
+                update_website_data(url_to_check, data)
+                db.session.commit()
+                # Ici, il n'est pas nécessaire de rafraîchir l'instance car la session est committée
+            else:
+                print(f"Échec de la récupération des données pour {url_to_check} : {response.status}")
 
 async def check_link_and_anchor(url, link_to_check, anchor_text):
     try:
