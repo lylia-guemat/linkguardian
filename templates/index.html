@@ -22,6 +22,24 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
     // ou en utilisant des WebSockets, selon votre configuration backend.
 });
 </script>
+<style>
+    /* Styles pour les statuts Follow/Nofollow */
+    .follow-present, .follow-absent {
+        padding: 5px 10px;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
+    .follow-present {
+        background-color: #5cb85c; /* Vert pour Follow */
+    }
+
+    .follow-absent {
+        background-color: #d9534f; /* Rouge pour Nofollow */
+    }
+</style>
  <style>
         /* Styles existants */
         /* ... */
@@ -452,7 +470,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
             <div class="container-fluid">
                 <!-- Logo et nom de l'outil alignés verticalement -->
                 <a class="navbar-brand" href="/">
-                    <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" style="height: 40px;">
+                    <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" style="height: 80px;">
                     LinkGuardian
                 </a>
                 <!-- Bouton pour le menu hamburger -->
@@ -545,11 +563,12 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
                         <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Source <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                        <th>Page Value</th>
-                        <th>Page Trust</th>
-                        <th>BAS</th>
-                        <th>Backlinks (Urls)</th>
-                        <th>Outlinks</th>
+                        <th class="center-cell wide-column">Lien Follow/Nofollow</th>
+                        <th class="center-cell wide-column">Page Value</th>
+                        <th class="center-cell wide-column">Page Trust</th>
+                        <th class="center-cell wide-column">BAS</th>
+                        <th class="center-cell wide-column">Backlinks (Urls)</th>
+                        <th class="center-cell wide-column">Outlinks</th>
                         <th class="center-cell wide-column"><a href="?sort=last_checked&order={{ 'asc' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'desc' else 'desc' }}">Dernière vérification<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column">Actions</th>
                     </tr>
@@ -565,13 +584,14 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
                             <span  class="tag" style="color: white; background-color: {{ site.tag | tag_color }}">{{ site.tag }}</span>
                         </td>
                         <td>{{ site.source_tag }}</td>
-                        <td><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
-                        <td><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}"" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
-                        <td>{{ site.page_value }}</td>
-                        <td>{{ site.page_trust }}</td>
-                        <td>{{ site.bas }}</td>
-                        <td>{{ site.backlinks_external }}</td>
-                        <td>{{ site.num_outlinks_ext }}</td>
+                        <td class="center-cell wide-column"><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
+                        <td class="center-cell wide-column"><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
+                        <td class="center-cell wide-column"><span class="{{ 'follow-present' if site.link_follow_status == 'follow' else 'follow-absent' }}" style="background-color: {{ 'green' if site.link_follow_status == 'follow' else '#8B0000' }}">{{ site.link_follow_status }}</td>
+                        <td class="center-cell wide-column">{{ site.page_value }}</td>
+                        <td class="center-cell wide-column">{{ site.page_trust }}</td>
+                        <td class="center-cell wide-column">{{ site.bas }}</td>
+                        <td class="center-cell wide-column">{{ site.backlinks_external }}</td>
+                        <td class="center-cell wide-column">{{ site.num_outlinks_ext }}</td>
                         <td class="center-cell">{{ site.last_checked.strftime('%d-%m-%Y %H:%M:%S') if site.last_checked else 'Jamais vérifié' }}</td>
                         <td class="center-cell">
                             <div class="d-flex justify-content-start">

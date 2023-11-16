@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for, flash
+from flask_login import login_user, logout_user, current_user, login_required
 from database import db
 from flask_migrate import Migrate
-from flask_login import login_required
 import requests
 from models import Website
 from bs4 import BeautifulSoup
@@ -20,6 +20,8 @@ from flask_login import logout_user
 from requests.exceptions import RequestException
 import urllib.request
 import urllib.parse
+from urllib.parse import urlparse
+
 from flask import jsonify, request
 from queue import Queue
 import time
@@ -102,7 +104,24 @@ async def fetch_with_retry(session, url, max_retries=3):
                 continue
             else:
                 return url, 'Échec après plusieurs tentatives'
-
+            
+def update_website_data(url_to_check, data):
+    site = Website.query.filter_by(url=url_to_check).first()
+    if site:
+        # Assurez-vous que les clés utilisées ici correspondent exactement à celles fournies par l'API Babbar
+        site.page_value = data.get('pageValue', 0)
+        site.page_trust = data.get('pageTrust', 0)
+        site.bas = data.get('babbarAuthorityScore', 0)
+        site.backlinks_external = data.get('backlinksExternal', 0)
+        site.num_outlinks_ext = data.get('numOutLinksExt', 0)
+        
+        # Sauvegarder les changements dans la base de données
+        db.session.commit()
+        # Rafraîchissement de l'instance site
+        db.session.refresh(site)
+        print(f"Données mises à jour avec succès pour {url_to_check}")
+    else:
+        print(f"Aucun site trouvé pour l'URL {url_to_check}")
 
 def update_website_statuses(results):
     for url, status in results:
@@ -111,16 +130,63 @@ def update_website_statuses(results):
             website.status_code = status
             db.session.commit()
 
+# Créez une file d'attente qui sera utilisée pour stocker les demandes d'API
+url_queue = Queue()
+#Api babbar.tech
+def fetch_url_data(url_to_check, async_mode=True):
+    payload = {"url": url_to_check}
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
+    }
+    
+    try:
+        response = requests.post('https://www.babbar.tech/api/url/overview/main', json=payload, headers=headers)
+        print(f"Statut de la réponse de l'API : {response.status_code}")
+        
+        if response.status_code == 200:
+            print("Raw response content:", response.text)
+            try:
+                data = response.json()
+                print(f"Données reçues de l'API pour {url_to_check}: {data}")
+                update_website_data(url_to_check, data)
+                db.session.commit()
+                site = Website.query.filter_by(url=url_to_check).first()
+                db.session.refresh(site)
+            except ValueError:
+                print(f"La réponse ne contient pas de JSON valide: {response.text}")
+        else:
+            print(f"Échec de la récupération des données pour {url_to_check} : {response.status_code}")
+            print("Response text:", response.text)
+            if not async_mode:
+                time.sleep(SECONDS_BETWEEN_REQUESTS)
+    except requests.exceptions.RequestException as e:
+        print(f"Erreur de requête pour {url_to_check} : {e}")
+        if not async_mode:
+            time.sleep(SECONDS_BETWEEN_REQUESTS)
+    
+    if async_mode:
+        time.sleep(SECONDS_BETWEEN_REQUESTS)
+
+
+
+
 def perform_check_status(site_id):
     site = Website.query.get(site_id)
     if site:
         try:
             response = requests.get(site.url, allow_redirects=True)
             site.status_code = response.status_code
-            link_present = check_link_presence(response.content, site.link_to_check)
+
+            # Définir html_content avec le contenu de la réponse
+            html_content = response.content
+            # Utiliser la nouvelle fonction pour vérifier la présence du lien et son statut Follow/Nofollow
+            link_present, follow_status = check_link_presence_and_follow_status(html_content, site.link_to_check)
             anchor_present = check_anchor_presence(response.content, site.anchor_text)
+
             site.link_status = "Lien présent" if link_present else "Lien absent"
             site.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
+            site.link_follow_status = follow_status if link_present else None
             site.last_checked = datetime.utcnow()
             db.session.commit()
         except RequestException as e:
@@ -161,6 +227,57 @@ def signup():
         return redirect(url_for('login'))
 
     return render_template('signup.html')
+async def check_and_update_website_data(session, website):
+    async with SEMAPHORE_BABBAR:  # Utilisation du sémaphore pour Babbar
+        # Ici, vous feriez votre appel à l'API Babbar avec aiohttp
+        try:
+            response = await session.post(
+                'https://www.babbar.tech/api/url/overview/main',
+                json={"url": website.url},
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
+                }
+            )
+            if response.status == 200:
+                data = await response.json()
+                # Mise à jour des données de Babbar dans l'objet website
+                website.page_value = data.get('pageValue', 0)
+                website.page_trust = data.get('pageTrust', 0)
+                website.bas = data.get('babbarAuthorityScore', 0)
+                website.backlinks_external = data.get('backlinksExternal', 0)
+                website.num_outlinks_ext = data.get('numOutLinksExt', 0)
+                # Vous devez ensuite commettre ces modifications dans la base de données
+            else:
+                # Gestion des erreurs si l'API ne répond pas comme prévu
+                print(f"Erreur avec l'API Babbar pour le site {website.url}: {response.status}")
+        except Exception as e:
+            # Gestion des exceptions globales
+            print(f"Erreur lors de l'appel à l'API Babbar pour le site {website.url}: {e}")
+
+    # Ici, vous vérifiez la présence du lien et de l'ancre
+    # Cette partie du code serait similaire à ce que vous avez déjà pour les fonctions synchrones
+    # mais adaptée pour utiliser aiohttp et asynchrone
+    try:
+        response = await session.get(website.url)
+        if response.status == 200:
+            content = await response.text()
+            soup = BeautifulSoup(content, 'html.parser')
+            link_present = any(link['href'] == website.link_to_check for link in soup.find_all('a', href=True))
+            anchor_present = any(website.anchor_text in link.text for link in soup.find_all('a'))
+            # Mise à jour des statuts du lien et de l'ancre
+            website.link_status = "Lien présent" if link_present else "Lien absent"
+            website.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
+        else:
+            # Gestion des erreurs de réponse HTTP
+            print(f"Erreur de réponse HTTP pour le site {website.url}: {response.status}")
+    except Exception as e:
+        # Gestion des exceptions lors de la récupération de la page
+        print(f"Erreur lors de la récupération du site {website.url}: {e}")
+
+    # Ne pas oublier de commettre les changements à la fin
+    asyncio.get_event_loop().run_in_executor(None, db.session.commit)
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -181,6 +298,57 @@ def login():
 
     return render_template('login.html')
 
+#Function pour récupérer les liens si follow ou nofollow
+def check_link_presence_and_follow_status(html_content, link_to_check):
+    soup = BeautifulSoup(html_content, 'html.parser')
+    parsed_url = urlparse(link_to_check)
+    slug = parsed_url.path
+
+    for link in soup.find_all('a', href=True):
+        href = link['href']
+        parsed_href = urlparse(href)
+        href_slug = parsed_href.path
+
+        # Vérifie si le lien correspond à l'URL complète ou juste au slug
+        if href == link_to_check or href_slug == slug:
+            follow_status = 'follow' if 'rel' not in link.attrs or 'nofollow' not in link['rel'] else 'nofollow'
+            return True, follow_status
+
+    return False, None
+
+async def check_link_presence_and_follow_status_async(session, url, link_to_check, anchor_text):
+    try:
+        async with session.get(url, allow_redirects=True) as response:
+            if response.status == 200:
+                content = await response.text()
+                soup = BeautifulSoup(content, 'html.parser')
+                parsed_url = urlparse(link_to_check)
+                slug = parsed_url.path
+
+                link_present = False
+                follow_status = None
+                for link in soup.find_all('a', href=True):
+                    href = link['href']
+                    parsed_href = urlparse(href)
+                    href_slug = parsed_href.path
+
+                    # Vérifie si le lien correspond à l'URL complète ou juste au slug
+                    if href == link_to_check or href_slug == slug:
+                        link_present = True
+                        follow_status = 'follow' if 'rel' not in link.attrs or 'nofollow' not in link['rel'] else 'nofollow'
+                        break  # Sortie de la boucle dès qu'un lien correspondant est trouvé
+
+                anchor_present = any(anchor_text in link.text for link in soup.find_all('a'))
+                return link_present, anchor_present, follow_status
+            else:
+                return False, False, None
+    except Exception as e:
+        # Gérer l'exception
+        return False, False, None
+
+
+
+
 @app.route('/add_site', methods=['POST'])
 def add_site():
     url = request.form.get('url')
@@ -196,16 +364,22 @@ def add_site():
             response.raise_for_status()  # Cela va lever une exception pour les codes de statut 4xx/5xx
             html_content = response.text
 
+            
             # Vérifiez la présence de l'URL et de l'ancre
             link_present = check_link_presence(html_content, link_to_check)
             anchor_present = check_anchor_presence(html_content, anchor_text)
+            # Vérifiez si le lien est en dofollow ou nofollow
+            link_present, follow_status = check_link_presence_and_follow_status(html_content, link_to_check)
             
             # Créez l'objet du site avec toutes les informations vérifiées
             new_site = Website(
                 url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text,
                 source_plateforme=source_plateforme, user_id=current_user.id,
                 link_status="Lien présent" if link_present else "Lien absent",
-                anchor_status="Ancre présente" if anchor_present else "Ancre absente"
+                anchor_status="Ancre présente" if anchor_present else "Ancre absente",
+                link_follow_status=follow_status if link_present else None
+                
+
             )
             db.session.add(new_site)
             db.session.commit()
@@ -310,44 +484,33 @@ def tag_color(tag_name):
     }
     return colors.get(tag_name.lower(), 'default_color')  # Utiliser 'default_color' comme couleur de secours
 
-def check_link_and_anchor(url, link_to_check, anchor_text):
+    
+
+async def check_link_and_anchor(session, url, link_to_check, anchor_text):
     try:
-        response = requests.get(url)
-        if response.status_code == 200:
-            soup = BeautifulSoup(response.content, 'html.parser')
-            for link in soup.find_all('a', href=True):
-                if link['href'] == link_to_check and anchor_text in link.text:
-                    return True
-            return False
-    except requests.RequestException:
-        return False
+        async with session.get(url, allow_redirects=True) as response:
+            print(f"Réponse obtenue pour {url}: {response.status}")
+            if response.status == 200:
+                content = await response.text()
+                print(f"Contenu récupéré pour {url}")
+                print(f"Recherche du lien {link_to_check} et de l'ancre {anchor_text}")
+
+                print(f"Contenu récupéré pour {url}")
+                soup = BeautifulSoup(content, 'html.parser')
+
+                link_present, follow_status = check_link_presence_and_follow_status(soup, link_to_check)
+                print(f"Statut du lien pour {url}: {link_present}, Follow: {follow_status}")
+                anchor_present = any(anchor_text in link.text for link in soup.find_all('a'))
+
+                return link_present, anchor_present, follow_status
+            else : 
+                 print(f"Échec de la réponse HTTP pour {url}: {response.status}")
+    except Exception as e:
+        print(f"Erreur lors de la récupération de {url}: {e}")
+        return False, False, None
 
 
-@app.route('/check_all_sites', methods=['POST'])
-async def check_all_sites():
-    sites = Website.query.all()
-    results = await check_websites(sites)
 
-    for url, status in results:
-        site = next((site for site in sites if site.url == url), None)
-        if site:
-            site.status_code = status
-            if status == 200:
-                link_present, anchor_present = await check_link_and_anchor(site.url, site.link_to_check, site.anchor_text)
-                site.link_status = "Lien présent" if link_present else "URL non présente"
-                site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
-            else:
-                site.link_status = "Erreur de vérification"
-                site.anchor_status = "Erreur de vérification"
-            site.last_checked = datetime.utcnow()
-            db.session.commit()
-
-            # Maintenant, nous mettons également à jour les données de Babbar asynchrone
-            await fetch_url_data_async(site.url)
-            # Pause pour respecter la limite de l'API
-            await asyncio.sleep(SECONDS_BETWEEN_REQUESTS)
-
-    return redirect(url_for('index'))
 
 
 async def fetch_url_data_async(url_to_check):
@@ -367,73 +530,35 @@ async def fetch_url_data_async(url_to_check):
             else:
                 print(f"Échec de la récupération des données pour {url_to_check} : {response.status}")
 
-async def check_link_and_anchor(url, link_to_check, anchor_text):
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url, allow_redirects=True) as response:
-                if response.status == 200:
-                    content = await response.text()
-                    soup = BeautifulSoup(content, 'html.parser')
-                    link_present = any(link['href'] == link_to_check for link in soup.find_all('a', href=True))
-                    anchor_present = any(anchor_text in link.text for link in soup.find_all('a'))
-                    return link_present, anchor_present
-    except Exception as e:
-        return False, False
 
 
+@app.route('/check_all_sites', methods=['POST'])
+async def check_all_sites():
+    print("Début de la vérification de tous les sites")
+    sites = Website.query.all()
+    async with ClientSession() as session:
+        print(f"Session démarrée pour {len(sites)} sites")
+        tasks = [check_link_presence_and_follow_status_async(session, site.url, site.link_to_check, site.anchor_text) for site in sites]
+        results = await asyncio.gather(*tasks)
 
-
-async def check_and_update_website_data(session, website):
-    async with SEMAPHORE_BABBAR:  # Utilisation du sémaphore pour Babbar
-        # Ici, vous feriez votre appel à l'API Babbar avec aiohttp
-        try:
-            response = await session.post(
-                'https://www.babbar.tech/api/url/overview/main',
-                json={"url": website.url},
-                headers={
-                    "Content-Type": "application/json",
-                    "Authorization": f"Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
-                }
-            )
-            if response.status == 200:
-                data = await response.json()
-                # Mise à jour des données de Babbar dans l'objet website
-                website.page_value = data.get('pageValue', 0)
-                website.page_trust = data.get('pageTrust', 0)
-                website.bas = data.get('babbarAuthorityScore', 0)
-                website.backlinks_external = data.get('backlinksExternal', 0)
-                website.num_outlinks_ext = data.get('numOutLinksExt', 0)
-                # Vous devez ensuite commettre ces modifications dans la base de données
+        for site, (link_present, anchor_present, follow_status) in zip(sites, results):
+            print(f"Traitement du site {site.url}: Lien présent - {link_present}, Ancre présente - {anchor_present}, Follow status - {follow_status}")
+            if link_present:
+                site.link_status = "Lien présent"
+                site.link_follow_status = follow_status
             else:
-                # Gestion des erreurs si l'API ne répond pas comme prévu
-                print(f"Erreur avec l'API Babbar pour le site {website.url}: {response.status}")
-        except Exception as e:
-            # Gestion des exceptions globales
-            print(f"Erreur lors de l'appel à l'API Babbar pour le site {website.url}: {e}")
+                site.link_status = "URL non présente"
+                site.link_follow_status = None
 
-    # Ici, vous vérifiez la présence du lien et de l'ancre
-    # Cette partie du code serait similaire à ce que vous avez déjà pour les fonctions synchrones
-    # mais adaptée pour utiliser aiohttp et asynchrone
-    try:
-        response = await session.get(website.url)
-        if response.status == 200:
-            content = await response.text()
-            soup = BeautifulSoup(content, 'html.parser')
-            link_present = any(link['href'] == website.link_to_check for link in soup.find_all('a', href=True))
-            anchor_present = any(website.anchor_text in link.text for link in soup.find_all('a'))
-            # Mise à jour des statuts du lien et de l'ancre
-            website.link_status = "Lien présent" if link_present else "Lien absent"
-            website.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
-        else:
-            # Gestion des erreurs de réponse HTTP
-            print(f"Erreur de réponse HTTP pour le site {website.url}: {response.status}")
-    except Exception as e:
-        # Gestion des exceptions lors de la récupération de la page
-        print(f"Erreur lors de la récupération du site {website.url}: {e}")
+            site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
+            site.last_checked = datetime.utcnow()
+            db.session.commit()
 
-    # Ne pas oublier de commettre les changements à la fin
-    asyncio.get_event_loop().run_in_executor(None, db.session.commit)
+            # Mise à jour des données de Babbar asynchrone
+            await fetch_url_data_async(site.url)
+            await asyncio.sleep(SECONDS_BETWEEN_REQUESTS)
 
+    return redirect(url_for('index'))
 
 
 # route pour l'upload de fichier excel contenant les sites à vérifier
@@ -544,61 +669,9 @@ def configuration():
     
 
 
-# Créez une file d'attente qui sera utilisée pour stocker les demandes d'API
-url_queue = Queue()
-#Api babbar.tech
-def fetch_url_data(url_to_check, async_mode=True):
-    payload = {"url": url_to_check}
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
-    }
-    
-    try:
-        response = requests.post('https://www.babbar.tech/api/url/overview/main', json=payload, headers=headers)
-        print(f"Statut de la réponse de l'API : {response.status_code}")
-        
-        if response.status_code == 200:
-            print("Raw response content:", response.text)
-            try:
-                data = response.json()
-                print(f"Données reçues de l'API pour {url_to_check}: {data}")
-                update_website_data(url_to_check, data)
-                db.session.commit()
-                site = Website.query.filter_by(url=url_to_check).first()
-                db.session.refresh(site)
-            except ValueError:
-                print(f"La réponse ne contient pas de JSON valide: {response.text}")
-        else:
-            print(f"Échec de la récupération des données pour {url_to_check} : {response.status_code}")
-            print("Response text:", response.text)
-            if not async_mode:
-                time.sleep(SECONDS_BETWEEN_REQUESTS)
-    except requests.exceptions.RequestException as e:
-        print(f"Erreur de requête pour {url_to_check} : {e}")
-        if not async_mode:
-            time.sleep(SECONDS_BETWEEN_REQUESTS)
-    
-    if async_mode:
-        time.sleep(SECONDS_BETWEEN_REQUESTS)
 
-def update_website_data(url_to_check, data):
-    site = Website.query.filter_by(url=url_to_check).first()
-    if site:
-        # Assurez-vous que les clés utilisées ici correspondent exactement à celles fournies par l'API Babbar
-        site.page_value = data.get('pageValue', 0)
-        site.page_trust = data.get('pageTrust', 0)
-        site.bas = data.get('babbarAuthorityScore', 0)
-        site.backlinks_external = data.get('backlinksExternal', 0)
-        site.num_outlinks_ext = data.get('numOutLinksExt', 0)
-        
-        # Sauvegarder les changements dans la base de données
-        db.session.commit()
-        # Rafraîchissement de l'instance site
-        db.session.refresh(site)
-        print(f"Données mises à jour avec succès pour {url_to_check}")
-    else:
-        print(f"Aucun site trouvé pour l'URL {url_to_check}")
+
+
 
 
 
@@ -611,6 +684,9 @@ def add_url_to_queue():
         print(f"URL ajoutée à la file d'attente: {url_to_check}") 
         return jsonify({"message": "URL ajoutée à la file d'attente"}), 200
     return jsonify({"message": "Aucune URL fournie"}), 400
+
+
+
 
 
 def process_url_queue():

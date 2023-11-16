@@ -2,6 +2,7 @@ from database import db
 from datetime import datetime  # Importez datetime
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import UserMixin
+from flask_login import login_user, logout_user, current_user, login_required
 
 
 class Website(db.Model):
