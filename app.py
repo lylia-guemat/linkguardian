@@ -26,7 +26,19 @@ import time
 from threading import Thread
 import pytz
 from threading import Timer
+from aiohttp import ClientSession, TCPConnector, ClientTimeout
+from asyncio import Semaphore
+
+
 SECONDS_BETWEEN_REQUESTS = 60 / 24 
+
+# Constantes pour les limitations de l'API
+SEMAPHORE_BABBAR = Semaphore(10)  # Exemple: 10 requêtes simultanées max pour Babbar
+SEMAPHORE_YOURTEXTGURU = Semaphore(2)  # Exemple: 2 requêtes simultanées max pour YourTextGuru
+
+# Session aiohttp avec un timeout global
+AIOHTTP_TIMEOUT = ClientTimeout(total=30)
+
 
 
 
@@ -369,27 +381,78 @@ async def check_link_and_anchor(url, link_to_check, anchor_text):
         return False, False
 
 
+
+
+async def check_and_update_website_data(session, website):
+    async with SEMAPHORE_BABBAR:  # Utilisation du sémaphore pour Babbar
+        # Ici, vous feriez votre appel à l'API Babbar avec aiohttp
+        try:
+            response = await session.post(
+                'https://www.babbar.tech/api/url/overview/main',
+                json={"url": website.url},
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
+                }
+            )
+            if response.status == 200:
+                data = await response.json()
+                # Mise à jour des données de Babbar dans l'objet website
+                website.page_value = data.get('pageValue', 0)
+                website.page_trust = data.get('pageTrust', 0)
+                website.bas = data.get('babbarAuthorityScore', 0)
+                website.backlinks_external = data.get('backlinksExternal', 0)
+                website.num_outlinks_ext = data.get('numOutLinksExt', 0)
+                # Vous devez ensuite commettre ces modifications dans la base de données
+            else:
+                # Gestion des erreurs si l'API ne répond pas comme prévu
+                print(f"Erreur avec l'API Babbar pour le site {website.url}: {response.status}")
+        except Exception as e:
+            # Gestion des exceptions globales
+            print(f"Erreur lors de l'appel à l'API Babbar pour le site {website.url}: {e}")
+
+    # Ici, vous vérifiez la présence du lien et de l'ancre
+    # Cette partie du code serait similaire à ce que vous avez déjà pour les fonctions synchrones
+    # mais adaptée pour utiliser aiohttp et asynchrone
+    try:
+        response = await session.get(website.url)
+        if response.status == 200:
+            content = await response.text()
+            soup = BeautifulSoup(content, 'html.parser')
+            link_present = any(link['href'] == website.link_to_check for link in soup.find_all('a', href=True))
+            anchor_present = any(website.anchor_text in link.text for link in soup.find_all('a'))
+            # Mise à jour des statuts du lien et de l'ancre
+            website.link_status = "Lien présent" if link_present else "Lien absent"
+            website.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
+        else:
+            # Gestion des erreurs de réponse HTTP
+            print(f"Erreur de réponse HTTP pour le site {website.url}: {response.status}")
+    except Exception as e:
+        # Gestion des exceptions lors de la récupération de la page
+        print(f"Erreur lors de la récupération du site {website.url}: {e}")
+
+    # Ne pas oublier de commettre les changements à la fin
+    asyncio.get_event_loop().run_in_executor(None, db.session.commit)
+
+
+
 # route pour l'upload de fichier excel contenant les sites à vérifier
 @app.route('/import', methods=['GET', 'POST'])
 def import_data():
     if request.method == 'POST':
         file = request.files['file']
         if file:
-            # Convertir le fichier Excel en DataFrame pandas
             df = pd.read_excel(file)
-            df.columns = [col.lower() for col in df.columns]  # Convertir les noms des colonnes en minuscules
+            df.columns = [col.lower() for col in df.columns]
+            websites = []
 
-            # Initialiser une liste pour stocker les objets Website
-            new_sites = []
             for index, row in df.iterrows():
-                # Extraire les informations de chaque ligne
                 url = row.get('url', '')
                 tag = row.get('tag', '').lower()
                 link_to_check = row.get('link_to_check', '')
                 anchor_text = row.get('anchor_text', '')
 
-                if url:  # Assurez-vous que l'URL n'est pas vide
-                    # Créer un nouvel objet Website
+                if url:
                     new_site = Website(
                         url=url,
                         tag=tag,
@@ -397,21 +460,36 @@ def import_data():
                         anchor_text=anchor_text,
                         user_id=current_user.id  # Assurez-vous que current_user est importé et utilisé correctement
                     )
-                    db.session.add(new_site)  # Ajouter le nouvel objet Website à la session de la base de données
-                    new_sites.append(new_site)  # Ajouter le nouvel objet Website à la liste des nouveaux sites
+                    db.session.add(new_site)
+                    websites.append(new_site)
 
-                    # Ajouter l'URL à la file d'attente pour traitement asynchrone
-                    url_queue.put(url)
+            db.session.commit()  # Commitez les nouveaux sites en base de données
 
-            db.session.commit()  # Valider les changements dans la base de données
+            # Création d'un contexte d'application pour les tâches asynchrones
+            app_context = app.app_context()
+            app_context.push()
 
-            flash("Toutes les URLs ont été ajoutées à la file d'attente pour traitement", "success")
+            try:
+                # Lancement du traitement asynchrone des sites
+                asyncio.run(process_websites(websites))
+            finally:
+                # Assurez-vous de nettoyer le contexte d'application
+                app_context.pop()
+
+            flash("Toutes les URLs ont été ajoutées et traitées", "success")
             return redirect(url_for('index'))
         else:
             flash('Aucun fichier sélectionné', 'error')
 
     return render_template('import.html')
 
+async def process_websites(websites):
+    async with ClientSession() as session:
+        tasks = []
+        for website in websites:
+            task = check_and_update_website_data(session, website)
+            tasks.append(task)
+        await asyncio.gather(*tasks)
 
 # Fonction pour vérifier les sites et mettre à jour les résultats dans la base de données depuis le fichier excel
 async def check_and_update_sites(sites):

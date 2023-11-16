@@ -21,6 +21,7 @@ class Website(db.Model):
     bas = db.Column(db.Integer)
     backlinks_external = db.Column(db.Integer)
     num_outlinks_ext = db.Column(db.Integer)
+    link_follow_status = db.Column(db.String(50), nullable=True)  # "follow", "nofollow", ou None
 
     def __repr__(self):
         return f'<Website {self.url}>'
