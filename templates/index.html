@@ -24,6 +24,24 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
 </script>
 <style>
     /* Styles pour les statuts Follow/Nofollow */
+    .indexation-present, .follow-absent {
+        padding: 5px 10px;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+    }
+
+    .indexation-present {
+        background-color: #5cb85c; /* Vert pour Follow */
+    }
+
+    .noindexation-absent {
+        background-color: #d9534f; /* Rouge pour Nofollow */
+    }
+</style>
+<style>
+    /* Styles pour les statuts Follow/Nofollow */
     .follow-present, .follow-absent {
         padding: 5px 10px;
         color: white;
@@ -564,6 +582,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
                         <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column">Lien Follow/Nofollow</th>
+                        <th class="center-cell wide-column">Indexation Google</th>
                         <th class="center-cell wide-column">Page Value</th>
                         <th class="center-cell wide-column">Page Trust</th>
                         <th class="center-cell wide-column">BAS</th>
@@ -587,6 +606,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
                         <td class="center-cell wide-column"><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
                         <td class="center-cell wide-column"><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
                         <td class="center-cell wide-column"><span class="{{ 'follow-present' if site.link_follow_status == 'follow' else 'follow-absent' }}" style="background-color: {{ 'green' if site.link_follow_status == 'follow' else '#8B0000' }}">{{ site.link_follow_status }}</td>
+                        <td class="center-cell wide-column"><span class="{{ 'indexation-present' if site.google_index_status == 'Indexé !' else 'indexation-absent' }}" style="background-color: {{ 'green' if site.google_index_status == 'Indexé !' else '#8B0000' }}">{{ site.google_index_status }}</td>
                         <td class="center-cell wide-column">{{ site.page_value }}</td>
                         <td class="center-cell wide-column">{{ site.page_trust }}</td>
                         <td class="center-cell wide-column">{{ site.bas }}</td>

@@ -21,7 +21,7 @@ from requests.exceptions import RequestException
 import urllib.request
 import urllib.parse
 from urllib.parse import urlparse
-
+from serpapi import GoogleSearch
 from flask import jsonify, request
 from queue import Queue
 import time
@@ -52,6 +52,8 @@ migrate = Migrate(app, db)
 login_manager = LoginManager()
 login_manager.login_view = 'login'  # Le nom de la fonction de vue de connexion
 login_manager.init_app(app)
+
+
 
 
 
@@ -188,6 +190,17 @@ def perform_check_status(site_id):
             site.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
             site.link_follow_status = follow_status if link_present else None
             site.last_checked = datetime.utcnow()
+             # Vérification d'indexation Google via SERPAPI
+            params = {
+                "engine": "google",
+                "q": f"site:{site.url}",
+                "location": "France",
+                "api_key": "2d616e924f3b0d90bdcecdae5de3ab32605022360f9598b9c6d25e5a0ed80db5"
+            }
+            search = GoogleSearch(params)
+            results = search.get_dict()
+            organic_results = results.get("organic_results", [])
+            site.google_index_status = "Indexé !" if any(site.url in result.get("link", "") for result in organic_results) else "Non indexé"
             db.session.commit()
         except RequestException as e:
             site.status_code = None
@@ -667,12 +680,6 @@ def configuration():
         config = Configuration.query.first()
         return render_template('configuration.html', config=config)
     
-
-
-
-
-
-
 
 
 #Systeme de queue pour l'api babbar.tech
