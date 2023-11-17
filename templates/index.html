@@ -11,54 +11,82 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css">
 
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
-<script>
-document.getElementById('checkSitesButton').addEventListener('click', function() {
-    var icon = this.querySelector('i.fa');
-    icon.classList.remove('fa-sync-alt');
-    icon.classList.add('fa-spinner', 'fa-spin');
-    
-    // Vous devrez trouver un moyen de détecter lorsque la mise à jour est terminée
-    // pour réinitialiser l'icône. Cela pourrait être fait via une requête AJAX
-    // ou en utilisant des WebSockets, selon votre configuration backend.
-});
-</script>
-<style>
-    /* Styles pour les statuts Follow/Nofollow */
-    .indexation-present, .follow-absent {
-        padding: 5px 10px;
-        color: white;
-        border: none;
-        border-radius: 5px;
-        cursor: pointer;
-    }
 
-    .indexation-present {
-        background-color: #5cb85c; /* Vert pour Follow */
-    }
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+    $(document).ready(function() {
+        $('#check-all-sites-btn').click(function(e) {
+            e.preventDefault(); // Empêche le rechargement de la page
+            $.ajax({
+                url: '/check_all_sites', // L'URL de votre route Flask
+                type: 'POST',
+                success: function(response) {
+                    // Traitez ici la réponse, par exemple actualiser une partie de votre page
+                    console.log('Les sites ont été vérifiés avec succès');
+                    // Vous pouvez mettre à jour votre tableau HTML ici avec la réponse reçue
+                },
+                error: function(error) {
+                    console.log('Erreur lors de la vérification des sites', error);
+                }
+            });
+        });
+    });
+    </script>
 
-    .noindexation-absent {
-        background-color: #d9534f; /* Rouge pour Nofollow */
-    }
-</style>
-<style>
-    /* Styles pour les statuts Follow/Nofollow */
-    .follow-present, .follow-absent {
-        padding: 5px 10px;
-        color: white;
-        border: none;
-        border-radius: 5px;
-        cursor: pointer;
-    }
 
-    .follow-present {
-        background-color: #5cb85c; /* Vert pour Follow */
-    }
 
-    .follow-absent {
-        background-color: #d9534f; /* Rouge pour Nofollow */
-    }
-</style>
- <style>
+    <script>
+    document.getElementById('checkSitesButton').addEventListener('click', function() {
+        var icon = this.querySelector('i.fa');
+        icon.classList.remove('fa-sync-alt');
+        icon.classList.add('fa-spinner', 'fa-spin');
+        
+        // Vous devrez trouver un moyen de détecter lorsque la mise à jour est terminée
+        // pour réinitialiser l'icône. Cela pourrait être fait via une requête AJAX
+        // ou en utilisant des WebSockets, selon votre configuration backend.
+    });
+    </script>
+    <style>
+        /* Styles pour les statuts Follow/Nofollow */
+        .indexation-present, .follow-absent {
+            padding: 5px 10px;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .indexation-present {
+            background-color: #5cb85c; /* Vert pour Follow */
+        }
+
+        .non-indexe {
+            background-color: #FF6347; /* Une couleur rouge pour signifier non indexé */
+            color: white; /* Texte blanc pour une meilleure lisibilité */
+            padding: 5px 10px;
+            border-radius: 4px; /* Pour les coins arrondis */
+            display: inline-block;
+        }
+    </style>
+    <style>
+        /* Styles pour les statuts Follow/Nofollow */
+        .follow-present, .follow-absent {
+            padding: 5px 10px;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .follow-present {
+            background-color: #5cb85c; /* Vert pour Follow */
+        }
+
+        .follow-absent {
+            background-color: #d9534f; /* Rouge pour Nofollow */
+        }
+    </style>
+    <style>
         /* Styles existants */
         /* ... */
 
@@ -560,12 +588,13 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
         <div style="height: 15px;"></div>
         <div class="button-group">
             <form action="/check_all_sites" method="post">
-                <button type="submit" class="btn btn-primary">
+                <button id="check-all-sites-btn" class="btn btn-primary">
                     <i class="fa fa-sync-alt"></i> Vérifier tous les sites
                 </button>
             </form>
             <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary"> <i class="fa fa-file-excel"></i> Télécharger le modèle Excel</a>
         </div>
+        
         <div style="height: 15px;"></div>   
         <div class="table-responsive"> <!-- Conteneur pour le tableau responsive -->        
             <table class="table">
@@ -606,7 +635,7 @@ document.getElementById('checkSitesButton').addEventListener('click', function()
                         <td class="center-cell wide-column"><span class="{{ 'link-present' if site.link_status == 'Lien présent' else 'link-absent' }}" style="background-color: {{ 'green' if site.link_status == 'Lien présent' else '#8B0000' }}">{{ site.link_status }}</span></td>
                         <td class="center-cell wide-column"><span class="{{ 'anchor-present' if site.anchor_status == 'Ancre présente' else 'anchor-absent' }}" style="background-color: {{ 'green' if site.anchor_status == 'Ancre présente' else '#8B0000' }}">{{ site.anchor_status }}</span></td>
                         <td class="center-cell wide-column"><span class="{{ 'follow-present' if site.link_follow_status == 'follow' else 'follow-absent' }}" style="background-color: {{ 'green' if site.link_follow_status == 'follow' else '#8B0000' }}">{{ site.link_follow_status }}</td>
-                        <td class="center-cell wide-column"><span class="{{ 'indexation-present' if site.google_index_status == 'Indexé !' else 'indexation-absent' }}" style="background-color: {{ 'green' if site.google_index_status == 'Indexé !' else '#8B0000' }}">{{ site.google_index_status }}</td>
+                        <td class="center-cell wide-column"><span class="{{ 'indexation-present' if site.google_index_status == 'Indexé !' else 'non-indexe' }}">{{ site.google_index_status }}</span></td>
                         <td class="center-cell wide-column">{{ site.page_value }}</td>
                         <td class="center-cell wide-column">{{ site.page_trust }}</td>
                         <td class="center-cell wide-column">{{ site.bas }}</td>

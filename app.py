@@ -30,7 +30,8 @@ import pytz
 from threading import Timer
 from aiohttp import ClientSession, TCPConnector, ClientTimeout
 from asyncio import Semaphore
-
+import json
+from flask import jsonify
 
 SECONDS_BETWEEN_REQUESTS = 60 / 24 
 
@@ -524,8 +525,6 @@ async def check_link_and_anchor(session, url, link_to_check, anchor_text):
 
 
 
-
-
 async def fetch_url_data_async(url_to_check):
     payload = {"url": url_to_check}
     headers = {
@@ -543,7 +542,40 @@ async def fetch_url_data_async(url_to_check):
             else:
                 print(f"Échec de la récupération des données pour {url_to_check} : {response.status}")
 
+####################################################################################SERP API Async##############################################################################################################
+async def check_google_indexation(session, url):
+    query = f"site:{url}"
+    params = {
+        "engine": "google",
+        "q": query,
+        "location": "France",
+        "api_key": "2d616e924f3b0d90bdcecdae5de3ab32605022360f9598b9c6d25e5a0ed80db5"
+    }
+    # Print avant d'envoyer la requête
+    print(f"Envoi de la requête SERPAPI pour l'URL: {url}")
+    try: 
+        async with session.get("https://serpapi.com/search.json", params=params) as response:
+            print(f"Réponse reçue de SERPAPI pour l'URL {url}: Status {response.status}")
 
+            if response.status == 200:
+                data = await response.json()
+                print(f"Réponse SERPAPI pour {url}: {data}")  # Débogage: Affiche la réponse
+                # Print des premiers éléments de la réponse pour le débogage
+                print(f"Premières données reçues de SERPAPI pour {url}: {data['organic_results'][:1]}")
+                is_indexed = "Indexé !" if any(url in result.get('link', '') for result in data.get("organic_results", [])) else "Non indexé"
+                # Print du résultat d'indexation
+                print(f"Résultat d'indexation pour {url}: {is_indexed}")
+                return is_indexed
+            else:
+                # Print en cas de réponse non réussie
+                print(f"Erreur de réponse de SERPAPI pour {url}: Status {response.status}")
+    except Exception as e:
+        print(f"Exception lors de la vérification de l'indexation pour {url}: {e}")  # Débogage: Affiche l'erreur
+        is_indexed = "Non indexé"
+        return is_indexed
+        
+
+##################################################################################################################################################################################################
 
 @app.route('/check_all_sites', methods=['POST'])
 async def check_all_sites():
@@ -551,19 +583,25 @@ async def check_all_sites():
     sites = Website.query.all()
     async with ClientSession() as session:
         print(f"Session démarrée pour {len(sites)} sites")
-        tasks = [check_link_presence_and_follow_status_async(session, site.url, site.link_to_check, site.anchor_text) for site in sites]
-        results = await asyncio.gather(*tasks)
 
-        for site, (link_present, anchor_present, follow_status) in zip(sites, results):
-            print(f"Traitement du site {site.url}: Lien présent - {link_present}, Ancre présente - {anchor_present}, Follow status - {follow_status}")
-            if link_present:
-                site.link_status = "Lien présent"
-                site.link_follow_status = follow_status
-            else:
-                site.link_status = "URL non présente"
-                site.link_follow_status = None
+        # Préparer les tâches pour chaque site
+        link_tasks = [check_link_presence_and_follow_status_async(session, site.url, site.link_to_check, site.anchor_text) for site in sites]
+        index_tasks = [check_google_indexation(session, site.url) for site in sites]
 
+        # Attendre les résultats de toutes les tâches
+        link_results = await asyncio.gather(*link_tasks)
+        index_results = await asyncio.gather(*index_tasks)
+
+        # Traiter les résultats pour chaque site
+        for site, link_data, index_status in zip(sites, link_results, index_results):
+            link_present, anchor_present, follow_status = link_data
+            print(f"Traitement du site {site.url}: Lien présent - {link_present}, Ancre présente - {anchor_present}, Follow status - {follow_status}, Indexé - {index_status}")
+            
+            # Mettre à jour les informations du site
+            site.link_status = "Lien présent" if link_present else "URL non présente"
+            site.link_follow_status = follow_status if link_present else None
             site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
+            site.google_index_status = index_status
             site.last_checked = datetime.utcnow()
             db.session.commit()
 
@@ -571,7 +609,11 @@ async def check_all_sites():
             await fetch_url_data_async(site.url)
             await asyncio.sleep(SECONDS_BETWEEN_REQUESTS)
 
-    return redirect(url_for('index'))
+    return jsonify({'success': True, 'message': 'Les sites ont été vérifiés'})
+    #return redirect(url_for('index'))
+    
+
+
 
 
 # route pour l'upload de fichier excel contenant les sites à vérifier
