@@ -32,6 +32,7 @@ from aiohttp import ClientSession, TCPConnector, ClientTimeout
 from asyncio import Semaphore
 import json
 from flask import jsonify
+from sqlalchemy import func
 
 SECONDS_BETWEEN_REQUESTS = 60 / 24 
 
@@ -749,7 +750,7 @@ def process_url_queue():
         else:
             time.sleep(10)  # Si la file d'attente est vide, vérifiez à nouveau après un court délai
 
-
+#Ajout de page 
 @app.route("/robots.txt")
 def robots_txt():
     return app.send_static_file("robots.txt")
@@ -762,6 +763,43 @@ def sitemap_xml():
 @app.route('/sitemap_index.xml')
 def sitemap_index_xml():
     return app.send_static_file('sitemap_index.xml')
+
+
+#Ajout des données pour le dashboard
+@app.route('/backlink-analysis')
+def backlink_analysis():
+    # Récupération des données des statuts HTTP
+    status_counts_query = db.session.query(
+        Website.status_code,
+        func.count(Website.status_code)
+    ).group_by(Website.status_code).all()
+
+    status_counts = {"200": 0, "3XX": 0, "4XX": 0, "5XX": 0}
+    for status, count in status_counts_query:
+        if status == 200:
+            status_counts["200"] += count
+        elif 300 <= status < 400:
+            status_counts["3XX"] += count
+        elif 400 <= status < 500:
+            status_counts["4XX"] += count
+        elif 500 <= status < 600:
+            status_counts["5XX"] += count
+
+    # Récupération des données des liens Follow/NoFollow
+    follow_counts_query = db.session.query(
+        Website.link_follow_status,
+        func.count(Website.link_follow_status)
+    ).group_by(Website.link_follow_status).all()
+
+    follow_counts = {"follow": 0, "nofollow": 0}
+    for status, count in follow_counts_query:
+        if status.lower() == 'follow':
+            follow_counts['follow'] += count
+        elif status.lower() == 'nofollow':
+            follow_counts['nofollow'] += count
+
+    # Passer les données au template
+    return render_template('backlink_analysis.html', status_counts=status_counts, follow_counts=follow_counts)
 
 
 
