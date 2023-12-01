@@ -749,6 +749,22 @@ def process_url_queue():
         else:
             time.sleep(10)  # Si la file d'attente est vide, vérifiez à nouveau après un court délai
 
+
+@app.route("/robots.txt")
+def robots_txt():
+    return app.send_static_file("robots.txt")
+
+
+@app.route('/sitemap.xml')
+def sitemap_xml():
+    return app.send_static_file('sitemap.xml')
+
+@app.route('/sitemap_index.xml')
+def sitemap_index_xml():
+    return app.send_static_file('sitemap_index.xml')
+
+
+
 # Lancez la fonction de traitement en arrière-plan
 Thread(target=process_url_queue).start()
 

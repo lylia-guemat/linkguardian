@@ -1,0 +1,13 @@
+aiohttp
+apscheduler
+asyncio
+beautifulsoup4
+flask
+flask_login
+flask_migrate
+flask_sqlalchemy
+pandas
+pytz
+requests
+serpapi
+werkzeug
