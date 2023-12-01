@@ -33,6 +33,7 @@ from asyncio import Semaphore
 import json
 from flask import jsonify
 from sqlalchemy import func
+from collections import defaultdict
 
 SECONDS_BETWEEN_REQUESTS = 60 / 24 
 
@@ -774,6 +775,8 @@ def backlink_analysis():
         func.count(Website.status_code)
     ).group_by(Website.status_code).all()
 
+    print(status_counts_query)
+
     status_counts = {"200": 0, "3XX": 0, "4XX": 0, "5XX": 0}
     for status, count in status_counts_query:
         if status == 200:
@@ -790,6 +793,8 @@ def backlink_analysis():
         Website.link_follow_status,
         func.count(Website.link_follow_status)
     ).group_by(Website.link_follow_status).all()
+
+    print(follow_counts_query)
 
     follow_counts = {"follow": 0, "nofollow": 0}
     for status, count in follow_counts_query:
