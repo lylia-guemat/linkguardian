@@ -409,6 +409,14 @@ def add_site():
 
     return redirect(url_for('index'))
 
+
+
+
+
+
+
+
+
 @app.route('/')
 @login_required  # Ce décorateur protège la route
 def index():
