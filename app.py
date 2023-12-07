@@ -34,6 +34,7 @@ import json
 from flask import jsonify
 from sqlalchemy import func
 from collections import defaultdict
+import pika
 
 SECONDS_BETWEEN_REQUESTS = 60 / 24 
 
@@ -580,39 +581,33 @@ async def check_google_indexation(session, url):
 ##################################################################################################################################################################################################
 
 @app.route('/check_all_sites', methods=['POST'])
-async def check_all_sites():
-    print("Début de la vérification de tous les sites")
+@app.route('/check_all_sites', methods=['POST'])
+def check_all_sites():
+    print("Début de la préparation des messages pour la vérification des sites")
+
+    # Connexion à RabbitMQ
+    connection = pika.BlockingConnection(pika.ConnectionParameters('localhost'))
+    channel = connection.channel()
+    channel.queue_declare(queue='site_check_queue')
+
+    # Récupérer tous les sites
     sites = Website.query.all()
-    async with ClientSession() as session:
-        print(f"Session démarrée pour {len(sites)} sites")
+    for site in sites:
+        # Préparer le message avec les détails du site
+        message = json.dumps({
+            "url": site.url,
+            "link_to_check": site.link_to_check,
+            "anchor_text": site.anchor_text,
+            # Vous pouvez inclure d'autres informations si nécessaire
+        })
+        channel.basic_publish(exchange='',
+                              routing_key='site_check_queue',
+                              body=message)
 
-        # Préparer les tâches pour chaque site
-        link_tasks = [check_link_presence_and_follow_status_async(session, site.url, site.link_to_check, site.anchor_text) for site in sites]
-        index_tasks = [check_google_indexation(session, site.url) for site in sites]
+    connection.close()
+    print(f"Messages envoyés pour {len(sites)} sites")
+    return jsonify({'success': True, 'message': 'Les sites sont en cours de vérification'})
 
-        # Attendre les résultats de toutes les tâches
-        link_results = await asyncio.gather(*link_tasks)
-        index_results = await asyncio.gather(*index_tasks)
-
-        # Traiter les résultats pour chaque site
-        for site, link_data, index_status in zip(sites, link_results, index_results):
-            link_present, anchor_present, follow_status = link_data
-            print(f"Traitement du site {site.url}: Lien présent - {link_present}, Ancre présente - {anchor_present}, Follow status - {follow_status}, Indexé - {index_status}")
-            
-            # Mettre à jour les informations du site
-            site.link_status = "Lien présent" if link_present else "URL non présente"
-            site.link_follow_status = follow_status if link_present else None
-            site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
-            site.google_index_status = index_status
-            site.last_checked = datetime.utcnow()
-            db.session.commit()
-
-            # Mise à jour des données de Babbar asynchrone
-            await fetch_url_data_async(site.url)
-            await asyncio.sleep(SECONDS_BETWEEN_REQUESTS)
-
-    return jsonify({'success': True, 'message': 'Les sites ont été vérifiés'})
-    #return redirect(url_for('index'))
     
 
 
