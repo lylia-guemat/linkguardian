@@ -763,12 +763,12 @@ def sitemap_index_xml():
 
 
 
-def get_anchor_data():
-    total_links = db.session.query(func.count(Website.id)).scalar()
+def get_anchor_data(user_id):
+    total_links = db.session.query(func.count(Website.id)).filter_by(user_id=user_id).scalar()
     anchor_data = db.session.query(
         Website.anchor_text, 
         func.count(Website.id).label('count')
-    ).group_by(Website.anchor_text).all()
+    ).filter_by(user_id=user_id).group_by(Website.anchor_text).all()
 
     anchor_stats = []
     for anchor, count in anchor_data:
@@ -778,10 +778,12 @@ def get_anchor_data():
     return anchor_stats
 
 
+
 #Ajout des données pour le dashboard
 @app.route('/backlink-analysis')
-
+@login_required
 def backlink_analysis():
+    user_id = current_user.id  # Obtenez l'ID de l'utilisateur connecté
     # Récupération des données des statuts HTTP
     status_counts_query = db.session.query(
         Website.status_code,
@@ -816,7 +818,7 @@ def backlink_analysis():
         elif status.lower() == 'nofollow':
             follow_counts['nofollow'] += count
     # Appel à la nouvelle fonction pour obtenir les données des ancres
-    anchor_stats = get_anchor_data()
+    anchor_stats = get_anchor_data(user_id)
     # Passer les données au template
     return render_template('backlink_analysis.html', status_counts=status_counts, follow_counts=follow_counts, anchor_stats=anchor_stats)
 
