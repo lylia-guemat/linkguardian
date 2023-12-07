@@ -761,8 +761,26 @@ def sitemap_index_xml():
     return app.send_static_file('sitemap_index.xml')
 
 
+
+
+def get_anchor_data():
+    total_links = db.session.query(func.count(Website.id)).scalar()
+    anchor_data = db.session.query(
+        Website.anchor_text, 
+        func.count(Website.id).label('count')
+    ).group_by(Website.anchor_text).all()
+
+    anchor_stats = []
+    for anchor, count in anchor_data:
+        percentage = (count / total_links) * 100 if total_links > 0 else 0
+        anchor_stats.append({'anchor': anchor, 'count': count, 'percentage': percentage})
+
+    return anchor_stats
+
+
 #Ajout des données pour le dashboard
 @app.route('/backlink-analysis')
+
 def backlink_analysis():
     # Récupération des données des statuts HTTP
     status_counts_query = db.session.query(
@@ -797,9 +815,10 @@ def backlink_analysis():
             follow_counts['follow'] += count
         elif status.lower() == 'nofollow':
             follow_counts['nofollow'] += count
-
+    # Appel à la nouvelle fonction pour obtenir les données des ancres
+    anchor_stats = get_anchor_data()
     # Passer les données au template
-    return render_template('backlink_analysis.html', status_counts=status_counts, follow_counts=follow_counts)
+    return render_template('backlink_analysis.html', status_counts=status_counts, follow_counts=follow_counts, anchor_stats=anchor_stats)
 
 
 

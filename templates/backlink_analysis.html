@@ -9,6 +9,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
@@ -562,6 +564,14 @@
 .container {
     margin-top: 30px; /* Ajoutez plus d'espace en haut */
 }
+#anchor-chart-container {
+    display: block;
+    width: 100%;
+    max-width: 300px; /* ajustez la largeur selon vos besoins */
+     /* ajustez la hauteur selon vos besoins */
+    margin: auto; /* pour centrer le graphique si nécessaire */
+}
+
 
     </style>    
 </head>
@@ -608,16 +618,19 @@
                     <!-- Tableau des Ancres -->
                     <div class="table-container">
                         <h2>Tableau des Ancres</h2>
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Ancre</th>
-                                    <th>Nombre de Backlinks</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <!-- Les données du tableau ici -->
-                            </tbody>
+                        <table>
+                            <tr>
+                                <th>Ancre</th>
+                                <th>Nombre</th>
+                                <th>Pourcentage</th>
+                            </tr>
+                            {% for anchor in anchor_stats %}
+                            <tr>
+                                <td>{{ anchor['anchor'] }}</td>
+                                <td>{{ anchor['count'] }}</td>
+                                <td>{{ anchor['percentage']|round(2) }}%</td>
+                            </tr>
+                            {% endfor %}
                         </table>
                     </div>
                 </div>
@@ -625,7 +638,37 @@
                     <!-- Graphique des Ancres -->
                     <div id="anchor-chart-container" class="chart-container">
                         <h2>Répartition des Backlinks par Ancre</h2>
-                        <canvas id="anchorChart"></canvas>
+                        <canvas id="anchorPieChart" width="200" height="200"></canvas>
+                        <!-- Script pour le graphique en camembert -->
+                        <script>
+                            var anchorLabels = {{ anchor_stats|map(attribute='anchor')|list|tojson }};
+                            var anchorCounts = {{ anchor_stats|map(attribute='count')|list|tojson }};
+                            var anchorPercentages = {{ anchor_stats|map(attribute='percentage')|list|tojson }};
+
+
+                            var ctx = document.getElementById('anchorPieChart').getContext('2d');
+                            var anchorPieChart = new Chart(ctx, {
+                                type: 'pie',
+                                data: {
+                                    labels: anchorLabels,
+                                    datasets: [{
+                                        data: anchorCounts,
+                                        backgroundColor: [
+                                            'rgba(255, 99, 132, 0.2)',
+                                            'rgba(54, 162, 235, 0.2)',
+                                            'rgba(255, 206, 86, 0.2)',
+                                            'rgba(75, 192, 192, 0.2)',
+                                            // Ajoutez plus de couleurs si vous avez plus de segments
+                                        ]
+                                    }]
+                                },
+                                options: {
+                                    responsive: true,
+                                    maintainAspectRatio: true
+                                    
+                                }
+                            });
+                        </script>
                     </div>
                 </div>
             </div>
