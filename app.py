@@ -796,7 +796,7 @@ def backlink_analysis():
     status_counts_query = db.session.query(
         Website.status_code,
         func.count(Website.status_code)
-    ).group_by(Website.status_code).all()
+    ).filter(Website.user_id == user_id).group_by(Website.status_code).all()
 
     print(status_counts_query)
 
@@ -815,7 +815,7 @@ def backlink_analysis():
     follow_counts_query = db.session.query(
         Website.link_follow_status,
         func.count(Website.link_follow_status)
-    ).group_by(Website.link_follow_status).all()
+    ).filter(Website.user_id == user_id).group_by(Website.link_follow_status).all()
 
     print(follow_counts_query)
 
