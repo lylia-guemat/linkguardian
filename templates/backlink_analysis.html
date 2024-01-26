@@ -12,6 +12,11 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdn.skypack.dev/date-fns@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
 
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
 
@@ -48,6 +53,7 @@
         });
     });
 </script>
+
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script>
     $(document).ready(function() {
@@ -572,6 +578,22 @@
     margin: auto; /* pour centrer le graphique si nécessaire */
 }
 
+#source-url-pie-chart-container {
+    display: block;
+    width: 100%;
+    max-width: 300px; /* ajustez la largeur selon vos besoins */
+     /* ajustez la hauteur selon vos besoins */
+    margin: auto; /* pour centrer le graphique si nécessaire */
+}
+
+.max-height-select {
+    max-height: 150px;
+    overflow-y: auto;
+}
+.small-width-select {
+    width: 150px; 
+}
+
 
     </style>    
 </head>
@@ -634,6 +656,9 @@
                         </table>
                     </div>
                 </div>
+                
+
+
                 <div class="col-lg-6 col-12 mb-4">
                     <!-- Graphique des Ancres -->
                     <div id="anchor-chart-container" class="chart-container">
@@ -644,8 +669,17 @@
                             var anchorLabels = {{ anchor_stats|map(attribute='anchor')|list|tojson }};
                             var anchorCounts = {{ anchor_stats|map(attribute='count')|list|tojson }};
                             var anchorPercentages = {{ anchor_stats|map(attribute='percentage')|list|tojson }};
-
-
+                
+                            // Fonction pour générer des couleurs aléatoires
+                            function generateRandomColors(numColors) {
+                                var colors = [];
+                                for (var i = 0; i < numColors; i++) {
+                                    var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
+                                    colors.push(randomColor);
+                                }
+                                return colors;
+                            }
+                
                             var ctx = document.getElementById('anchorPieChart').getContext('2d');
                             var anchorPieChart = new Chart(ctx, {
                                 type: 'pie',
@@ -653,25 +687,17 @@
                                     labels: anchorLabels,
                                     datasets: [{
                                         data: anchorCounts,
-                                        backgroundColor: [
-                                            'rgba(255, 99, 132, 0.2)',
-                                            'rgba(54, 162, 235, 0.2)',
-                                            'rgba(255, 206, 86, 0.2)',
-                                            'rgba(75, 192, 192, 0.2)',
-                                            // Ajoutez plus de couleurs si vous avez plus de segments
-                                        ]
+                                        backgroundColor: generateRandomColors(anchorLabels.length)
                                     }]
                                 },
                                 options: {
                                     responsive: true,
                                     maintainAspectRatio: true
-                                    
                                 }
                             });
                         </script>
                     </div>
                 </div>
-            </div>
 
             <!-- Deuxième ligne : Graphique à gauche, Tableau à droite -->
             <div class="row mb-4">
@@ -683,6 +709,14 @@
                     </div>
                 </div>
                 <script>
+            function generateRandomColors(numColors) {
+            var colors = [];
+            for (var i = 0; i < numColors; i++) {
+                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
+                colors.push(randomColor);
+            }
+            return colors;
+        }
                     var ctx = document.getElementById('httpStatusChart').getContext('2d');
                     var httpStatusChart = new Chart(ctx, {
                         type: 'bar',
@@ -691,18 +725,8 @@
                             datasets: [{
                                 label: 'Nombre de Pages',
                                 data: [{{ status_counts['200'] }}, {{ status_counts['3XX'] }}, {{ status_counts['4XX'] }}, {{ status_counts['5XX'] }}],
-                                backgroundColor: [
-                                    'rgba(54, 162, 235, 0.2)',
-                                    'rgba(255, 206, 86, 0.2)',
-                                    'rgba(255, 99, 132, 0.2)',
-                                    'rgba(75, 192, 192, 0.2)'
-                                ],
-                                borderColor: [
-                                    'rgba(54, 162, 235, 1)',
-                                    'rgba(255, 206, 86, 1)',
-                                    'rgba(255, 99, 132, 1)',
-                                    'rgba(75, 192, 192, 1)'
-                                ],
+                                backgroundColor: generateRandomColors(4),
+                                borderColor: generateRandomColors(4),
                                 borderWidth: 1
                             }]
                         },
@@ -715,6 +739,9 @@
                         }
                     });
                 </script>
+
+
+
                 <div class="col-lg-6 col-12 mb-4">
                     <!-- Tableau des Statuts HTTP -->
                     <div class="table-container">
@@ -749,6 +776,8 @@
                 </div>
             </div>
         </div>
+       
+
         <!-- Ligne pour le graphique Follow vs NoFollow et son tableau -->
         <div class="container">
             <div class="row mb-4">
@@ -776,6 +805,8 @@
                         </table>
                     </div>
                 </div>
+
+
                 <div class="col-lg-6 col-12 mb-4">
                     <div class="chart-container" style="max-height: 400px;">
                     <!-- Graphique Follow vs NoFollow -->
@@ -784,6 +815,14 @@
                             <canvas id="followNoFollowChart"></canvas>
                         </div>
                         <script>
+            function generateRandomColors(numColors) {
+            var colors = [];
+            for (var i = 0; i < numColors; i++) {
+                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
+                colors.push(randomColor);
+            }
+            return colors;
+        }
                             var ctx = document.getElementById('followNoFollowChart').getContext('2d');
                             //console.log({{ follow_counts['follow'] }});
                             //console.log({{ follow_counts['nofollow'] }});
@@ -794,14 +833,8 @@
                                     datasets: [{
                                         label: 'Nombre de Liens',
                                         data: [{{ follow_counts['follow'] }}, {{ follow_counts['nofollow'] }}],
-                                        backgroundColor: [
-                                            'rgba(75, 192, 192, 0.2)',
-                                            'rgba(255, 159, 64, 0.2)'
-                                        ],
-                                        borderColor: [
-                                            'rgba(75, 192, 192, 1)',
-                                            'rgba(255, 159, 64, 1)'
-                                        ],
+                                        backgroundColor:generateRandomColors(2),
+                                        borderColor:generateRandomColors(2),
                                         borderWidth: 1
                                     }]
                                 },
@@ -817,7 +850,420 @@
                     </div>
                 </div>
             <!-- Ajoutez d'autres lignes et colonnes pour les autres graphiques et tableaux selon ce modèle -->
+
+
+            
+<!-- ********************************************************MES DIAGRAMMES*******************************************************************************************-->     
+            <div class="col-lg-6 col-12 mb-4">
+                <!-- Graphique de Répartition des URLs Source -->
+                <div id="source-url-pie-chart-container" class="chart-container">
+                    <h2>Répartition des URLs Source</h2>
+                    <canvas id="sourceUrlPieChart" width="300" height="300"></canvas>
+                    <!-- Script pour le graphique en camembert -->
+                    <script>
+            function generateRandomColors(numColors) {
+            var colors = [];
+            for (var i = 0; i < numColors; i++) {
+                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
+                colors.push(randomColor);
+            }
+            return colors;
+        }
+                        var sourceUrlLabels = ['Présentes', 'Absentes'];
+                        var sourceUrlCounts = [{{ source_url_counts['Lien présent'] }}, {{ source_url_counts['Lien absent'] }}];
+            
+                        var ctxSourceUrl = document.getElementById('sourceUrlPieChart').getContext('2d');
+                        var sourceUrlPieChart = new Chart(ctxSourceUrl, {
+                            type: 'pie',
+                            data: {
+                                labels: sourceUrlLabels,
+                                datasets: [{
+                                    data: sourceUrlCounts,
+                                    backgroundColor: generateRandomColors(2)
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: true,
+                            }
+                        });
+                    </script>
+                </div>
+            </div>
+
+            <!-- Graphique de Statut d'Indexation Google par Ancre -->
+            <div class="col-lg-6 col-12 mb-4">
+                 <div id="google-index-chart-container" class="chart-container">
+                      <h2>Statut d'Indexation Google par Ancre</h2>
+                         <canvas id="googleIndexChart"></canvas>
+                 </div>
+            </div>
+
+            <script>
+
+            function generateRandomColors(numColors) {
+            var colors = [];
+            for (var i = 0; i < numColors; i++) {
+                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
+                colors.push(randomColor);
+            }
+            return colors;
+        }
+                document.addEventListener('DOMContentLoaded', function () {
+                    var ctx = document.getElementById('googleIndexChart').getContext('2d');
+                    var googleIndexChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: {{ google_index_data|map(attribute='anchor_text')|list|tojson }},
+                            datasets: [{
+                                label: 'Indexé',
+                                data: {{ google_index_data|map(attribute='count_indexed')|list|tojson }},
+                                backgroundColor: generateRandomColors(1),
+                                borderColor: generateRandomColors(1),
+                                borderWidth: 1
+                            }, {
+                                label: 'Non indexé',
+                                data: {{ google_index_data|map(attribute='count_not_indexed')|list|tojson }},
+                                backgroundColor: generateRandomColors(1),
+                                borderColor: generateRandomColors(1),
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            scales: {
+                                x: {
+                                    stacked: true
+                                },
+                                y: {
+                                    stacked: true
+                                }
+                            }
+                        }
+                    });
+                });
+            </script>
+
+<div class="col-lg-6 col-12 mb-4">
+    <div id="scatterPlotChartContainer" class="chart-container">
+        <h2>Comparaison Page Value et Page Trust</h2>
+        <canvas id="scatterPlotChart" width="400" height="400"></canvas>
+        <script>
+function getRandomColor() {
+    var letters = '0123456789ABCDEF';
+    var color = '#';
+    for (var i = 0; i < 6; i++) {
+        color += letters[Math.floor(Math.random() * 16)];
+    }
+    return color;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Récupérer les données de la vue
+    var pageValueData = {{ page_value_data|tojson }};
+    var pageTrustData = {{ page_trust_data|tojson }};
+
+    var scatterPlotData = {
+        datasets: []
+    };
+
+    // Créer un jeu de données pour chaque URL
+    pageValueData.forEach(function (data) {
+        var randomColor = getRandomColor();
+        var urlDataset = {
+            label: data.url,  // Utilisez l'URL comme libellé
+            data: [{
+                x: data.page_value,
+                y: findPageTrust(data.url, pageTrustData),
+            }],
+            backgroundColor: randomColor,
+            borderColor: randomColor,
+            borderWidth: 1,
+            pointRadius: 8,
+            pointHoverRadius: 10,
+        };
+        scatterPlotData.datasets.push(urlDataset);
+    });
+
+// Configurer le graphique avec le plugin datalabels
+var scatterPlotCtx = document.getElementById('scatterPlotChart').getContext('2d');
+var scatterPlotChart = new Chart(scatterPlotCtx, {
+    type: 'scatter',
+    data: scatterPlotData,
+    options: {
+        scales: {
+            x: {
+                type: 'linear',
+                position: 'bottom',
+                title: {
+                    display: true,
+                    text: 'Page Value',
+                },
+            },
+            y: {
+                type: 'linear',
+                position: 'left',
+                title: {
+                    display: true,
+                    text: 'Page Trust',
+                },
+            },
+        },
+        plugins: {
+            datalabels: false  // Désactivez l'affichage des étiquettes par défaut
+        },
+        onHover: function (event, chartElement) {
+            event.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+
+            // Afficher l'URL lorsqu'un point est survolé
+            if (chartElement[0]) {
+                var dataset = scatterPlotData.datasets[chartElement[0].datasetIndex];
+                var label = dataset.label;
+                var url = dataset.url;
+
+                // Utilisez ici la logique pour afficher l'URL où vous le souhaitez (alert, tooltip, etc.)
+                console.log("URL:", url);
+            }
+        }
+    },
+});
+    // Fonction pour trouver la Page Trust correspondante
+    function findPageTrust(url, pageTrustData) {
+        var matchingData = pageTrustData.find(function (data) {
+            return data.url === url;
+        });
+
+        return matchingData ? matchingData.page_trust : 0;
+    }
+});
+
+        </script>
+    </div>
+</div>
+
+<div class="col-lg-6 col-12 mb-4">
+    <div id="anchorDiversityChartContainer" class="chart-container">
+        <h2>Diversité des Ancres</h2>
+        <canvas id="anchorDiversityChart" width="400" height="400"></canvas>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Récupérer les données de la vue
+        var anchorStats = {{ anchor_stats|tojson }};
+
+        // Créer une liste de couleurs pour chaque ancre
+        var colors = generateColors(anchorStats.length);
+
+        // Créer une structure de données pour le graphique
+        var anchorDiversityChartData = {
+            labels: anchorStats.map(data => data.anchor),
+            datasets: [{
+                label: 'Nombre d\'ancres uniques',
+                data: anchorStats.map(data => data.count),
+                backgroundColor: colors,
+                borderColor: 'rgba(75, 192, 192, 1)',
+                borderWidth: 1,
+            }]
+        };
+
+        // Configurer le graphique
+        var anchorDiversityChartCtx = document.getElementById('anchorDiversityChart').getContext('2d');
+        var anchorDiversityChart = new Chart(anchorDiversityChartCtx, {
+            type: 'bar',  // Vous pouvez utiliser 'horizontalBar' si vous préférez un graphique horizontal
+            data: anchorDiversityChartData,
+            options: {
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Ancres Uniques',
+                        },
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: 'URLs',
+                        },
+                    }
+                }
+            },
+        });
+
+        // Fonction pour générer des couleurs de manière aléatoire
+        function generateColors(count) {
+            var colors = [];
+            for (var i = 0; i < count; i++) {
+                colors.push(getRandomColor());
+            }
+            return colors;
+        }
+
+        // Fonction pour générer une couleur aléatoire
+        function getRandomColor() {
+            var letters = '0123456789ABCDEF';
+            var color = '#';
+            for (var i = 0; i < 6; i++) {
+                color += letters[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+    });
+</script>
+
+
+<div class="col-lg-6 col-12 mb-4">
+    <div id="barChartContainer" class="chart-container">
+        <h2>Graphique à Barres</h2>
+        <div class="row">
+            <div class="col-lg-4 col-12 mb-4">
+                <h2>Ancre:</h2>
+                <select id="anchorSelector" class="form-select">
+                    {% for anchor in anchor_data %}
+                        <option value="{{ anchor.anchor }}">{{ anchor.anchor }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-4 col-12 mb-4">
+                <h2>URL:</h2>
+                <select id="urlSelector" class="form-select"></select>
+            </div>
+            <div class="col-lg-4 col-12 mb-4">
+                <h2>Filtre:</h2>
+                <select id="categorySelector" class="form-select">
+                    <option value="page_value">Page Value</option>
+                    <option value="page_trust">Page Trust</option>
+                    <option value="bas">BAS</option>
+                    <option value="backlinks">Backlinks</option>
+                    <option value="outlinks">Outlinks</option>
+                </select>
+            </div>
+        </div>
+        <canvas id="barChart" width="400" height="400"></canvas>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var anchorSelector = document.getElementById('anchorSelector');
+    var urlSelector = document.getElementById('urlSelector');
+    var barChartCtx = document.getElementById('barChart').getContext('2d');
+    var barChart;
+
+    anchorSelector.addEventListener('change', function () {
+        var selectedAnchor = anchorSelector.value;
+
+        // Effectuer une requête pour obtenir les URL en fonction de l'ancre sélectionnée
+        fetch('/get_urls?anchor_text=' + selectedAnchor)
+            .then(response => response.json())
+            .then(data => {
+                // Effacez les options actuelles du sélecteur d'URL
+                urlSelector.innerHTML = '';
+
+                // Ajoutez les nouvelles options en fonction des données récupérées
+                data.forEach(function (url) {
+                    var option = document.createElement('option');
+                    option.value = url;
+                    option.textContent = url;
+                    urlSelector.appendChild(option);
+                });
+
+                // Si vous avez une seule URL, déclenchez manuellement l'événement change sur le sélecteur d'URL
+                if (data.length === 1) {
+                    var event = new Event('change');
+                    urlSelector.dispatchEvent(event);
+                }
+            })
+            .catch(error => {
+                // Gérer les erreurs ici
+                console.error('Erreur lors de la récupération des URL', error);
+            });
+    });
+
+    urlSelector.addEventListener('change', function () {
+        var selectedAnchor = anchorSelector.value;
+        var selectedURL = urlSelector.value;
+
+        // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée
+        fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
+            .then(response => response.json())
+            .then(data => {
+                // Tri des données pour afficher d'abord "page_value" et "page_trust"
+                var sortedData = sortData(data);
+
+                // Mettez à jour ou créez le graphique à barres avec les nouvelles données triées
+                if (barChart) {
+                    updateBarChart(barChart, sortedData);
+                } else {
+                    barChart = createBarChart(barChartCtx, sortedData);
+                }
+            })
+            .catch(error => {
+                // Gérer les erreurs ici
+                console.error('Erreur lors de la récupération des valeurs', error);
+            });
+    });
+
+    function sortData(data) {
+        // Trier les données pour afficher d'abord "page_value" et "page_trust"
+        var sortedData = {};
+        var keys = Object.keys(data).sort();
+        keys.forEach(function (key) {
+            sortedData[key] = data[key];
+        });
+        return sortedData;
+    }
+
+    function createBarChart(ctx, data) {
+        return new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(data),
+                datasets: [{
+                    label: 'Valeurs',
+                    data: Object.values(data),
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Valeurs'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Catégories'
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function updateBarChart(chart, data) {
+        // Mettez à jour les données du graphique à barres
+        chart.data.labels = Object.keys(data);
+        chart.data.datasets[0].data = Object.values(data);
+
+        // Redessinez le graphique
+        chart.update();
+    }
+});
+
+
+</script>
+
+
             </div>
         </div>
     </div>
+
 </body

@@ -1,3 +1,7 @@
+# En résumé, ce script écoute en continu la file d'attente RabbitMQ ('site_check_queue') et traite de manière asynchrone les messages reçus en appelant la fonction process_site. 
+# Cela permet de mettre à jour les informations des sites dans la base de données en fonction des résultats des vérifications de liens et d'indexation Google.
+
+
 import pika
 import json
 import asyncio
