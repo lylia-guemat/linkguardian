@@ -5,7 +5,7 @@ from flask_migrate import Migrate
 import requests
 from models import Website
 from bs4 import BeautifulSoup
-from datetime import datetime
+from datetime import datetime,timedelta
 from flask_login import LoginManager
 from flask import render_template, redirect, url_for, request, flash
 from flask_login import login_user, logout_user, current_user
@@ -32,6 +32,7 @@ import pika
 from sqlalchemy import case, func
 from copy import deepcopy
 from sqlalchemy import and_
+
 
 
 
@@ -1119,7 +1120,6 @@ def get_page_value_data(user_id):
     ).all()
 
     # Formattez les résultats
-    print("another check", page_value_data)
     return [{'anchor_text': data.anchor_text, 'url': data.url, 'page_value': data.page_value} for data in page_value_data]
 
 
@@ -1142,7 +1142,6 @@ def get_page_trust_data(user_id):
         and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
     ).filter(Website.user_id == user_id
     ).all()
-    print("testtt", page_trust_data)
     return [{'anchor_text': data.anchor_text, 'url': data.url, 'page_trust': data.page_trust} for data in page_trust_data]
 
 def get_google_index_data(user_id):
@@ -1169,62 +1168,59 @@ def get_google_index_data(user_id):
     return google_index_data
 
 
-
 @app.route('/get_values')
 def get_values():
-    user_id = current_user.id  # Obtenez l'ID de l'utilisateur connecté
-    anchor_text = request.args.get('anchor_text')  # Obtenez le texte de l'ancre depuis la requête
-    selected_url = request.args.get('url')  # Obtenez l'URL sélectionnée depuis la requête
+    user_id = current_user.id
+    anchor_text = request.args.get('anchor_text')
+    selected_url = request.args.get('url')
 
-    # Récupérez les valeurs spécifiques à l'URL
+    # Récupérez toutes les lignes correspondant à l'URL et à l'ancre spécifiées
     values_query = db.session.query(
         Website.page_value,
         Website.page_trust,
         Website.bas,
         Website.backlinks_external,
-        Website.num_outlinks_ext
+        Website.num_outlinks_ext,
+        Website.last_checked  # Ajoutez la colonne last_checked à la requête
     ).filter(
         Website.user_id == user_id,
         Website.anchor_text == anchor_text,
         Website.url == selected_url
-    ).first()
+    ).all()
 
     if values_query:
+        # Créez des listes pour stocker les valeurs de chaque colonne
+        page_values = []
+        page_trusts = []
+        bas_values = []
+        backlinks = []
+        outlinks = []
+        last_checked_dates = []
+
+        # Parcourez les résultats et extrayez les valeurs de chaque colonne
+        for row in values_query:
+            page_values.append(row.page_value)
+            page_trusts.append(row.page_trust)
+            bas_values.append(row.bas)
+            backlinks.append(row.backlinks_external)
+            outlinks.append(row.num_outlinks_ext)
+            last_checked_dates.append(row.last_checked.strftime('%Y-%m-%d %H:%M:%S'))  # Formattez la date en str
+
         # Formattez les résultats en un objet JSON
         values = {
-            'page_value': values_query.page_value,
-            'page_trust': values_query.page_trust,
-            'BAS': values_query.bas,
-            'backlinks': values_query.backlinks_external,
-            'outlinks': values_query.num_outlinks_ext
+            'page_value': page_values,
+            'page_trust': page_trusts,
+            'bas': bas_values,
+            'backlinks': backlinks,
+            'outlinks': outlinks,
+            'last_checked': last_checked_dates  # Ajoutez les dates à l'objet JSON
         }
+
+        print("j'affiche les valeurs", values)
         return jsonify(values)
     else:
         # Retournez une réponse vide si aucune valeur n'est trouvée
         return jsonify({})
-
-@app.route('/get_monthly_values')
-def get_monthly_values():
-    user_id = current_user.id  # Obtenez l'ID de l'utilisateur connecté
-    anchor_text = request.args.get('anchor_text')  # Obtenez le texte de l'ancre depuis la requête
-    selected_url = request.args.get('url')  # Obtenez l'URL sélectionnée depuis la requête
-
-    # Récupérez les valeurs spécifiques à l'URL filtrées par mois
-    monthly_values_query = db.session.query(
-        func.strftime('%m', Website.last_checked).label('month'),
-        func.avg(Website.page_value).label('avg_page_value'),  # Par exemple, calculez la moyenne des valeurs de page
-        # Ajoutez d'autres valeurs que vous souhaitez récupérer et traiter
-    ).filter(
-        Website.user_id == user_id,
-        Website.anchor_text == anchor_text,
-        Website.url == selected_url
-    ).group_by(func.strftime('%m', Website.last_checked)).all()
-
-    # Formattez les résultats en un dictionnaire
-    monthly_values = {row[0]: row[1] for row in monthly_values_query}
-
-    return jsonify(monthly_values)
-
 
 # cette fonction est utilisée pour déconnecter l'utilisateur et le rediriger vers la page de connexion de l'application Flask.
 @app.route('/logout')

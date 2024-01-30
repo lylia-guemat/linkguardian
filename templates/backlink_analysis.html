@@ -633,6 +633,8 @@
                 </div>
             </div>
         </nav>
+
+        
         <div class="container">
             <!-- Première ligne : Tableau à gauche, Graphique à droite -->
             <div class="row mb-4">
@@ -1062,7 +1064,7 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
                 label: 'Nombre d\'ancres uniques',
                 data: anchorStats.map(data => data.count),
                 backgroundColor: colors,
-                borderColor: 'rgba(75, 192, 192, 1)',
+                borderColor: colors,
                 borderWidth: 1,
             }]
         };
@@ -1115,7 +1117,7 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
 
 <div class="col-lg-6 col-12 mb-4">
     <div id="barChartContainer" class="chart-container">
-        <h2>Graphique à Barres</h2>
+        <h2>Graphique temporelle</h2>
         <div class="row">
             <div class="col-lg-4 col-12 mb-4">
                 <h2>Ancre:</h2>
@@ -1145,9 +1147,11 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
+ 
+ document.addEventListener('DOMContentLoaded', function () {
     var anchorSelector = document.getElementById('anchorSelector');
     var urlSelector = document.getElementById('urlSelector');
+    var categorySelector = document.getElementById('categorySelector'); // Ajout du sélecteur de filtre
     var barChartCtx = document.getElementById('barChart').getContext('2d');
     var barChart;
 
@@ -1180,86 +1184,180 @@ document.addEventListener('DOMContentLoaded', function () {
                 console.error('Erreur lors de la récupération des URL', error);
             });
     });
+     // Fonction pour générer des couleurs de manière aléatoire
+     function generateColors(count) {
+            var colors = [];
+            for (var i = 0; i < count; i++) {
+                colors.push(getRandomColor());
+            }
+            return colors;
+        }
 
-    urlSelector.addEventListener('change', function () {
-        var selectedAnchor = anchorSelector.value;
-        var selectedURL = urlSelector.value;
+        // Fonction pour générer une couleur aléatoire
+        function getRandomColor() {
+            var letters = '0123456789ABCDEF';
+            var color = '#';
+            for (var i = 0; i < 6; i++) {
+                color += letters[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+        urlSelector.addEventListener('change', function () {
+    var selectedAnchor = anchorSelector.value;
+    var selectedURL = urlSelector.value;
+    var selectedCategory = categorySelector.value; // Récupérer la valeur du filtre sélectionné
 
-        // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée
-        fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
-            .then(response => response.json())
-            .then(data => {
-                // Tri des données pour afficher d'abord "page_value" et "page_trust"
-                var sortedData = sortData(data);
-
-                // Mettez à jour ou créez le graphique à barres avec les nouvelles données triées
-                if (barChart) {
-                    updateBarChart(barChart, sortedData);
-                } else {
-                    barChart = createBarChart(barChartCtx, sortedData);
-                }
-            })
-            .catch(error => {
-                // Gérer les erreurs ici
-                console.error('Erreur lors de la récupération des valeurs', error);
-            });
-    });
-
-    function sortData(data) {
-        // Trier les données pour afficher d'abord "page_value" et "page_trust"
-        var sortedData = {};
-        var keys = Object.keys(data).sort();
-        keys.forEach(function (key) {
-            sortedData[key] = data[key];
-        });
-        return sortedData;
+    // Nettoyer le graphique existant
+    if (barChart) {
+        barChart.destroy();
     }
 
-    function createBarChart(ctx, data) {
-        return new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: Object.keys(data),
-                datasets: [{
-                    label: 'Valeurs',
-                    data: Object.values(data),
-                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'Valeurs'
-                        }
-                    },
-                    x: {
-                        title: {
-                            display: true,
-                            text: 'Catégories'
+    var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
+    
+    // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et au filtre sélectionné
+    fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
+        .then(response => response.json())
+        .then(data => {
+            // Créer des paires de date-valeur
+            var pairs = data.last_checked.map((date, index) => {
+                return {
+                    date: new Date(date),
+                    value: data[selectedCategory][index]
+                };
+            });
+
+            // Regrouper les valeurs par mois et conserver uniquement la valeur associée à la date la plus récente
+            var monthlyValues = {};
+            pairs.forEach(pair => {
+                var month = pair.date.getMonth();
+                if (!(month in monthlyValues) || pair.date > monthlyValues[month].date) {
+                    monthlyValues[month] = pair;
+                }
+            });
+
+            // Trier les mois
+            var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
+
+            // Extraire les mois triés et les valeurs correspondantes
+            var dates = sortedMonths.map(month => monthNames[month]);
+            var values = sortedMonths.map(month => monthlyValues[month].value);
+
+            // Créer un nouveau graphique à ligne pour afficher les nouvelles données
+            barChart = new Chart(barChartCtx, {
+                type: 'line',
+                data: {
+                    labels: dates, // Mois sur l'axe x
+                    datasets: [{
+                        label: selectedCategory, // Nom de la catégorie
+                        data: values, // Valeurs sur l'axe y
+                        borderColor: generateColors(1),
+                        fill: false
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: selectedCategory // Titre de l'axe y
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Mois de vérification' // Titre de l'axe x
+                            }
                         }
                     }
                 }
-            }
+            });
+        })
+        .catch(error => {
+            // Gérer les erreurs ici
+            console.error('Erreur lors de la récupération des valeurs', error);
         });
-    }
-
-    function updateBarChart(chart, data) {
-        // Mettez à jour les données du graphique à barres
-        chart.data.labels = Object.keys(data);
-        chart.data.datasets[0].data = Object.values(data);
-
-        // Redessinez le graphique
-        chart.update();
-    }
 });
 
 
-</script>
+categorySelector.addEventListener('change', function () {
+    var selectedAnchor = anchorSelector.value;
+    var selectedURL = urlSelector.value;
+    var selectedCategory = categorySelector.value;
+
+    // Nettoyer le graphique existant
+    if (barChart) {
+        barChart.destroy();
+    }
+
+    var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
+    // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et au filtre sélectionné
+    fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
+        .then(response => response.json())
+        .then(data => {
+            // Créer des paires de date-valeur
+            var pairs = data.last_checked.map((date, index) => {
+                return {
+                    date: new Date(date),
+                    value: data[selectedCategory][index]
+                };
+            });
+
+            // Regrouper les valeurs par mois et conserver uniquement la valeur associée à la date la plus récente
+            var monthlyValues = {};
+            pairs.forEach(pair => {
+                var month = pair.date.getMonth();
+                if (!(month in monthlyValues) || pair.date > monthlyValues[month].date) {
+                    monthlyValues[month] = pair;
+                }
+            });
+
+            // Trier les mois
+            var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
+
+            // Extraire les mois triés et les valeurs correspondantes
+            var dates = sortedMonths.map(month => monthNames[month]);
+            var values = sortedMonths.map(month => monthlyValues[month].value);
+
+            // Créer un nouveau graphique à ligne pour afficher les nouvelles données
+            barChart = new Chart(barChartCtx, {
+                type: 'line',
+                data: {
+                    labels: dates, // Mois sur l'axe x
+                    datasets: [{
+                        label: selectedCategory, // Nom de la catégorie
+                        data: values, // Valeurs sur l'axe y
+                        borderColor: generateColors(1),
+                        fill: false
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: selectedCategory // Titre de l'axe y
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Mois de vérification' // Titre de l'axe x
+                            }
+                        }
+                    }
+                }
+            });
+        })
+        .catch(error => {
+            // Gérer les erreurs ici
+            console.error('Erreur lors de la récupération des valeurs', error);
+        });
+});
+
+});
+    </script>
 
 
             </div>
