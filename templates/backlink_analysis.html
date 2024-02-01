@@ -1114,7 +1114,6 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
     });
 </script>
 
-
 <div class="col-lg-6 col-12 mb-4">
     <div id="barChartContainer" class="chart-container">
         <h2>Graphique temporelle</h2>
@@ -1160,29 +1159,34 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
 
         // Effectuer une requête pour obtenir les URL en fonction de l'ancre sélectionnée
         fetch('/get_urls?anchor_text=' + selectedAnchor)
-            .then(response => response.json())
-            .then(data => {
-                // Effacez les options actuelles du sélecteur d'URL
-                urlSelector.innerHTML = '';
-
-                // Ajoutez les nouvelles options en fonction des données récupérées
-                data.forEach(function (url) {
-                    var option = document.createElement('option');
-                    option.value = url;
-                    option.textContent = url;
-                    urlSelector.appendChild(option);
-                });
-
-                // Si vous avez une seule URL, déclenchez manuellement l'événement change sur le sélecteur d'URL
-                if (data.length === 1) {
-                    var event = new Event('change');
-                    urlSelector.dispatchEvent(event);
-                }
-            })
-            .catch(error => {
-                // Gérer les erreurs ici
-                console.error('Erreur lors de la récupération des URL', error);
+    .then(response => response.json())
+    .then(data => {
+        console.log(data); // Log the data to see what is being returned
+ 
+        // Clear current options
+        urlSelector.innerHTML = '';
+ 
+        // Make sure data is an array and has elements
+        if (Array.isArray(data) && data.length > 0) {
+            // Add new options based on the returned data
+            data.forEach(function (url) {
+                let option = document.createElement('option');
+                option.value = url;
+                option.textContent = url;
+                urlSelector.appendChild(option);
             });
+ 
+            // If there is only one URL, trigger the change event manually
+            if (data.length === 1) {
+                urlSelector.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        } else {
+            console.log('No URLs returned or not in expected format:', data);
+        }
+    })
+    .catch(error => {
+        // Handle errors here
+        console.error('Error fetching URLs', error);
     });
      // Fonction pour générer des couleurs de manière aléatoire
      function generateColors(count) {
@@ -1358,8 +1362,6 @@ categorySelector.addEventListener('change', function () {
 
 });
     </script>
-
-
             </div>
         </div>
     </div>

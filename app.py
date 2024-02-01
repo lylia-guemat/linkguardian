@@ -1215,13 +1215,24 @@ def get_values():
 
         # Parcourez les résultats et extrayez les valeurs de chaque colonne
         for row in values_query:
-            page_values.append(row.page_value)
-            page_trusts.append(row.page_trust)
-            bas_values.append(row.bas)
-            backlinks.append(row.backlinks_external)
-            outlinks.append(row.num_outlinks_ext)
-            last_checked_dates.append(row.last_checked.strftime('%Y-%m-%d %H:%M:%S'))  # Formattez la date en str
+            # Vérifiez si les valeurs ne sont pas nulles avant de les ajouter aux listes
+           if row.page_value is not None:
+              page_values.append(row.page_value)
+           if row.page_trust is not None:
+              page_trusts.append(row.page_trust)
+           if row.bas is not None:
+              bas_values.append(row.bas)
+           if row.backlinks_external is not None:
+              backlinks.append(row.backlinks_external)
+           if row.num_outlinks_ext is not None:
+              outlinks.append(row.num_outlinks_ext)
 
+            # Vérifiez si row.last_checked est différent de None avant de le formater
+           if row.last_checked is not None:
+              last_checked_dates.append(row.last_checked.strftime('%Y-%m-%d %H:%M:%S'))
+           else:
+              last_checked_dates.append(None)  # ou une autre valeur par défaut si nécessaire
+               
         # Formattez les résultats en un objet JSON
         values = {
             'page_value': page_values,
