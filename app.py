@@ -32,7 +32,8 @@ import pika
 from sqlalchemy import case, func
 from copy import deepcopy
 from sqlalchemy import and_
-
+import threading
+from flask_executor import Executor
 
 
 
@@ -56,6 +57,7 @@ migrate = Migrate(app, db)
 login_manager = LoginManager()
 login_manager.login_view = 'login'  # Le nom de la fonction de vue de connexion
 login_manager.init_app(app)
+executor = Executor(app)
 
 
 
@@ -281,8 +283,10 @@ def signup():
 # effectue des appels asynchrones à l'API Babbar, vérifie la présence d'un lien et d'une ancre de manière asynchrone, et commet les changements dans la base de données de manière 
 # asynchrone. Elle utilise la gestion des exceptions pour gérer les erreurs potentielles lors des appels asynchrones.
 async def check_and_update_website_data(session, website):
+    print("test NOONE TESTTTTT")
     async with SEMAPHORE_BABBAR:  # Utilisation du sémaphore pour Babbar
         # Ici, vous feriez votre appel à l'API Babbar avec aiohttp
+        
         try:
             response = await session.post(
                 'https://www.babbar.tech/api/url/overview/main',
@@ -292,6 +296,7 @@ async def check_and_update_website_data(session, website):
                     "Authorization": f"Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
                 }
             )
+
             if response.status == 200:
                 data = await response.json()
                 # Mise à jour des données de Babbar dans l'objet website
@@ -300,6 +305,9 @@ async def check_and_update_website_data(session, website):
                 website.bas = data.get('babbarAuthorityScore', 0)
                 website.backlinks_external = data.get('backlinksExternal', 0)
                 website.num_outlinks_ext = data.get('numOutLinksExt', 0)
+                
+                print("j'affiche la réponse status", response.status)
+                print("*******µµµµµµµµµ",website.page_value, website.page_trust, website.bas, website.backlinks_external, website.num_outlinks_ext+"*****************")
                 # Vous devez ensuite commettre ces modifications dans la base de données
             else:
                 # Gestion des erreurs si l'API ne répond pas comme prévu
@@ -519,59 +527,6 @@ def update_babbar_data():
     return redirect(url_for('index'))
 
 
-""""********************************************************************CHECK_STATUS**********************************************************************************"""
-# Une fonction est conçue pour déclencher la vérification du statut du lien et du texte d'ancre, ainsi que la mise à jour des données Babbar pour un site spécifié. 
-# Après avoir effectué ces opérations, elle sauvegarde les changements dans la base de données et redirige l'utilisateur vers la page d'accueil.
-@app.route('/check_status/<int:site_id>', methods=['GET', 'POST'])
-def check_status(site_id):
-    site = Website.query.get(site_id)
-    if site:
-        try:
-            # Créez une copie de l'instance site
-            site_copy = deepcopy(site)
-
-            # Perform check status
-            perform_check_status(site.id)  # Vérifiez le statut du lien et l'ancre
-
-            # Fetch URL data
-            fetch_url_data(site.url, async_mode=False)  # Mettez à jour les données Babbar
-
-            # Mettez à jour les données de l'instance site
-            site.last_checked = datetime.utcnow()  # Nouvelle date de vérification
-            db.session.commit()  # Sauvegardez les changements dans la base de données
-
-            # Créez une nouvelle entrée avec les données de la copie
-            new_site = Website(
-                url=site_copy.url,
-                status_code=site_copy.status_code,
-                tag=site_copy.tag,
-                source_plateforme=site_copy.source_plateforme,
-                link_to_check=site_copy.link_to_check,
-                anchor_text=site_copy.anchor_text,
-                link_status=site_copy.link_status,
-                anchor_status=site_copy.anchor_status,
-                last_checked=site_copy.last_checked,
-                user_id=site_copy.user_id,
-                page_value=site_copy.page_value,
-                page_trust=site_copy.page_trust,
-                bas=site_copy.bas,
-                backlinks_external=site_copy.backlinks_external,
-                num_outlinks_ext=site_copy.num_outlinks_ext,
-                link_follow_status=site_copy.link_follow_status,
-                google_index_status=site_copy.google_index_status
-            )
-
-            db.session.add(new_site)
-            db.session.commit()  # Sauvegardez tous les changements dans la base de données
-
-        except RequestException as e:
-            # Gérer les erreurs de requête
-            print(f"Erreur de requête : {e}")
-
-    return redirect(url_for('index'))
-
-
-
 # la fonction check_link_presence détermine la présence d'un lien spécifié dans le contenu HTML d'une page web
 def check_link_presence(html_content, link_to_check):
     soup = BeautifulSoup(html_content, 'html.parser')
@@ -592,6 +547,14 @@ def delete_site(site_id):
     if site_to_delete:
         db.session.delete(site_to_delete)
         db.session.commit()
+    return redirect(url_for('index'))
+
+
+@app.route('/delete_all_sites', methods=['POST'])
+def delete_all_sites():
+    # Supprimer tous les sites de la base de données
+    Website.query.delete()
+    db.session.commit()
     return redirect(url_for('index'))
 
 
@@ -698,7 +661,7 @@ async def check_google_indexation(session, url):
 ##################################################################################################################################################################################################
 # conçue pour être déclenchée via une requête POST sur la route /check_all_sites. Elle envoie des messages à une file d'attente RabbitMQ,
 # chaque message contenant les détails d'un site, afin d'initier la vérification de tous les sites enregistrés dans la base de données.
-@app.route('/check_all_sites', methods=['POST'])
+# Route pour vérifier tous les sites
 @app.route('/check_all_sites', methods=['POST'])
 def check_all_sites():
     print("Début de la préparation des messages pour la vérification des sites")
@@ -733,6 +696,8 @@ def check_all_sites():
 # cette fonction permet d'importer des données à partir d'un fichier Excel, crée de nouveaux objets Website dans la base de données,
 # et lance un traitement asynchrone pour ces sites nouvellement importés. La fonction prend en charge la gestion de fichiers, 
 # la lecture de données Excel, la création d'objets SQLAlchemy, et l'exécution de tâches asynchrones.
+
+     
 @app.route('/import', methods=['GET', 'POST'])
 def import_data():
     if request.method == 'POST':
@@ -740,11 +705,13 @@ def import_data():
         if file:
             df = pd.read_excel(file)
             df.columns = [col.lower() for col in df.columns]
+            print("Affichage des colonnes", df.columns)
             websites = []
 
             for index, row in df.iterrows():
                 url = row.get('url', '')
                 tag = row.get('tag', '').lower()
+                source_plateforme = row.get('plateforme', '')
                 link_to_check = row.get('link_to_check', '')
                 anchor_text = row.get('anchor_text', '')
 
@@ -752,25 +719,19 @@ def import_data():
                     new_site = Website(
                         url=url,
                         tag=tag,
+                        source_plateforme=source_plateforme,
                         link_to_check=link_to_check,
                         anchor_text=anchor_text,
-                        user_id=current_user.id  # Assurez-vous que current_user est importé et utilisé correctement
+                        user_id=current_user.id
                     )
+
                     db.session.add(new_site)
                     websites.append(new_site)
 
-            db.session.commit()  # Commitez les nouveaux sites en base de données
+            db.session.commit()  # Commit des nouveaux sites en base de données
 
-            # Création d'un contexte d'application pour les tâches asynchrones
-            app_context = app.app_context()
-            app_context.push()
-
-            try:
-                # Lancement du traitement asynchrone des sites
-                asyncio.run(process_websites(websites))
-            finally:
-                # Assurez-vous de nettoyer le contexte d'application
-                app_context.pop()
+            # Lancement du traitement asynchrone des sites
+            asyncio.run(process_websites(websites))
 
             flash("Toutes les URLs ont été ajoutées et traitées", "success")
             return redirect(url_for('index'))
@@ -781,16 +742,71 @@ def import_data():
 
 
 
-
-# traiter en parallèle plusieurs sites web de manière asynchrone. Pour chaque site, elle appelle une fonction asynchrone 
+# traiter en parallèle plusieurs sites web de manière asynchrone. Pour chaque site, elle appelle une fonction asynchrone
 # check_and_update_website_data qui effectue une vérification et une mise à jour des données
+
 async def process_websites(websites):
+
     async with ClientSession() as session:
-        tasks = []
-        for website in websites:
-            task = check_and_update_website_data(session, website)
-            tasks.append(task)
+
+        tasks = [check_status(website.id) for website in websites]
+
         await asyncio.gather(*tasks)
+
+
+
+"""********************************************************************CHECK_STATUS**********************************************************************************"""
+
+
+# Une fonction est conçue pour déclencher la vérification du statut du lien et du texte d'ancre, ainsi que la mise à jour des données Babbar pour un site spécifié.
+# Après avoir effectué ces opérations, elle sauvegarde les changements dans la base de données et redirige l'utilisateur vers la page d'accueil.
+@app.route('/check_status/<int:site_id>', methods=['GET', 'POST'])
+async def check_status(site_id):
+    site = Website.query.get(site_id)
+    if site:
+        try:
+            # Créez une copie de l'instance site
+            site_copy = deepcopy(site)
+
+            # Perform check status
+            perform_check_status(site.id)  # Vérifiez le statut du lien et l'ancre
+
+            # Fetch URL data
+            fetch_url_data(site.url, async_mode=False)  # Mettez à jour les données Babbar
+
+            # Mettez à jour les données de l'instance site
+            site.last_checked = datetime.utcnow()  # Nouvelle date de vérification
+            db.session.commit()  # Sauvegardez les changements dans la base de données
+
+            # Créez une nouvelle entrée avec les données de la copie
+            new_site = Website(
+                url=site_copy.url,
+                status_code=site_copy.status_code,
+                tag=site_copy.tag,
+                source_plateforme=site_copy.source_plateforme,
+                link_to_check=site_copy.link_to_check,
+                anchor_text=site_copy.anchor_text,
+                link_status=site_copy.link_status,
+                anchor_status=site_copy.anchor_status,
+                last_checked=site_copy.last_checked,
+                user_id=site_copy.user_id,
+                page_value=site_copy.page_value,
+                page_trust=site_copy.page_trust,
+                bas=site_copy.bas,
+                backlinks_external=site_copy.backlinks_external,
+                num_outlinks_ext=site_copy.num_outlinks_ext,
+                link_follow_status=site_copy.link_follow_status,
+                google_index_status=site_copy.google_index_status
+            )
+
+            db.session.add(new_site)
+            db.session.commit()  # Sauvegardez tous les changements dans la base de données
+
+        except RequestException as e:
+            # Gérer les erreurs de requête
+            print(f"Erreur de requête : {e}")
+
+    return redirect(url_for('index'))
 
 
 

@@ -592,6 +592,88 @@
                     <i class="fa fa-sync-alt"></i> Vérifier tous les sites
                 </button>
             </form>
+            <form id="delete-all-form" action="{{ url_for('delete_all_sites') }}" method="post">
+                <button type="button" class="btn btn-danger delete-button" id="delete-all-button">
+                    <i class="fa fa-sync-alt"></i> Supprimer tous les sites
+                </button>
+            </form>
+<!-- Style CSS pour centrer la boîte de dialogue -->
+<style>
+    .confirm-dialog {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5); /* Fond semi-transparent pour l'arrière-plan */
+        z-index: 9999;
+    }
+
+    .confirm-content {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background-color: #fff;
+        padding: 20px;
+        border: 1px solid #ccc;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        width: 400px; /* Largeur de la boîte de dialogue */
+        height: 200px; /* Hauteur de la boîte de dialogue */
+    }
+</style>
+
+<!-- Boîte de dialogue de confirmation -->
+<div class="confirm-dialog" id="confirm-dialog">
+    <div class="confirm-content">
+        <p>Voulez-vous supprimer tous les sites ?</p>
+        <div class="button-container">
+            <button id="confirm-yes">Oui</button>
+            <button id="confirm-no">Non</button>
+        </div>
+    </div>
+</div>
+
+<!-- Style CSS pour afficher les boutons en ligne -->
+<style>
+    .button-container button {
+        display: inline-block;
+    }
+</style>
+
+<script>
+    // Récupérer le bouton de suppression
+    var deleteButton = document.getElementById('delete-all-button');
+    
+    // Récupérer la boîte de dialogue
+    var confirmDialog = document.getElementById('confirm-dialog');
+
+    // Ajouter un écouteur d'événements pour le clic sur le bouton
+    deleteButton.addEventListener('click', function() {
+        // Afficher la boîte de dialogue de confirmation
+        confirmDialog.style.display = 'block';
+    });
+
+    // Récupérer les boutons de confirmation et d'annulation
+    var confirmYesButton = document.getElementById('confirm-yes');
+    var confirmNoButton = document.getElementById('confirm-no');
+
+    // Ajouter des écouteurs d'événements pour les boutons de confirmation et d'annulation
+    confirmYesButton.addEventListener('click', function() {
+        // Soumettre le formulaire
+        document.getElementById('delete-all-form').submit();
+    });
+
+    confirmNoButton.addEventListener('click', function() {
+        // Masquer la boîte de dialogue de confirmation
+        confirmDialog.style.display = 'none';
+    });
+</script>
             <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary"> <i class="fa fa-file-excel"></i> Télécharger le modèle Excel</a>
         </div>
         
