@@ -9,6 +9,12 @@ from aiohttp import ClientSession
 from app import app, check_link_presence_and_follow_status_async, check_google_indexation  # Importez l'instance de l'application Flask
 from models import db, Website
 from datetime import datetime
+from sqlalchemy import desc
+from flask import jsonify
+from flask_socketio import SocketIO, send
+
+# Initialisez l'extension SocketIO
+socketio = SocketIO(app)
 
 async def process_site(data):
     with app.app_context():  # Créez un contexte d'application
@@ -25,9 +31,32 @@ async def process_site(data):
             # Décomposer les données de link_data
             link_present, anchor_present, follow_status = link_data
 
-            # Mettre à jour les informations du site dans la base de données
-            site = Website.query.filter_by(url=url).first()
+            # Récupérer le site à mettre à jour
+            site = Website.query.filter_by(url=url).order_by(desc(Website.last_checked)).first()
+
             if site:
+                # Copier les anciennes valeurs
+                old_site = Website(url=site.url,
+                                   link_to_check=site.link_to_check,
+                                   anchor_text=site.anchor_text,
+                                   link_status=site.link_status,
+                                   link_follow_status=site.link_follow_status,
+                                   anchor_status=site.anchor_status,
+                                   google_index_status=site.google_index_status,
+                                   source_plateforme= site.source_plateforme,
+                                   last_checked=site.last_checked,
+                                   user_id= site.user_id,
+                                   page_value= site.page_value,
+                                   page_trust= site.page_trust,
+                                   bas= site.bas,
+                                   backlinks_external= site.backlinks_external,
+                                   num_outlinks_ext= site.num_outlinks_ext,
+                                   status_code= site.status_code,
+                                   tag= site.tag
+
+                                   )
+
+                # Mettre à jour les informations du site dans la base de données
                 site.link_status = "Lien présent" if link_present else "URL non présente"
                 site.link_follow_status = follow_status if link_present else None
                 site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
@@ -35,7 +64,15 @@ async def process_site(data):
                 site.last_checked = datetime.utcnow()
                 db.session.commit()
 
+                # Enregistrer les anciennes valeurs dans la base de données
+                db.session.add(old_site)
+                db.session.commit()
+                
             await asyncio.sleep(1)  # Petite pause pour éviter la surcharge
+            
+        return jsonify({"message": "Traitement terminé"}) 
+        
+    
 
 def callback(ch, method, properties, body):
     data = json.loads(body)

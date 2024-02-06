@@ -1112,6 +1112,7 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
             return color;
         }
     });
+
 </script>
 
 <div class="col-lg-6 col-12 mb-4">
@@ -1133,6 +1134,7 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
             <div class="col-lg-4 col-12 mb-4">
                 <h2>Filtre:</h2>
                 <select id="categorySelector" class="form-select">
+                    <option value="value"></option>
                     <option value="page_value">Page Value</option>
                     <option value="page_trust">Page Trust</option>
                     <option value="bas">BAS</option>
@@ -1150,220 +1152,133 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
  document.addEventListener('DOMContentLoaded', function () {
     var anchorSelector = document.getElementById('anchorSelector');
     var urlSelector = document.getElementById('urlSelector');
-    var categorySelector = document.getElementById('categorySelector'); // Ajout du sélecteur de filtre
+    var categorySelector = document.getElementById('categorySelector');
     var barChartCtx = document.getElementById('barChart').getContext('2d');
     var barChart;
 
+    // Créer une option vide pour anchorSelector
+    var emptyAnchorOption = document.createElement('option');
+    emptyAnchorOption.value = '';
+    emptyAnchorOption.textContent = 'Sélectionner une ancre';
+
+    // Insérer l'option vide au début de la liste des options
+    anchorSelector.insertBefore(emptyAnchorOption, anchorSelector.firstChild);
+
+    // Créer une option vide pour urlSelector
+    var emptyUrlOption = document.createElement('option');
+    emptyUrlOption.value = '';
+    emptyUrlOption.textContent = 'Sélectionner une URL';
+
+    // Insérer l'option vide au début de la liste des options
+    urlSelector.insertBefore(emptyUrlOption, urlSelector.firstChild);
+
+    // Écouteur d'événements pour la sélection d'ancre
     anchorSelector.addEventListener('change', function () {
         var selectedAnchor = anchorSelector.value;
 
-        // Effectuer une requête pour obtenir les URL en fonction de l'ancre sélectionnée
+        // Effectuer une requête pour obtenir les URLs en fonction de l'ancre sélectionnée
         fetch('/get_urls?anchor_text=' + selectedAnchor)
-    .then(response => response.json())
-    .then(data => {
-        console.log(data); // Log the data to see what is being returned
- 
-        // Clear current options
-        urlSelector.innerHTML = '';
- 
-        // Make sure data is an array and has elements
-        if (Array.isArray(data) && data.length > 0) {
-            // Add new options based on the returned data
-            data.forEach(function (url) {
-                let option = document.createElement('option');
-                option.value = url;
-                option.textContent = url;
-                urlSelector.appendChild(option);
+            .then(response => response.json())
+            .then(data => {
+                // Effacer les options actuelles
+                urlSelector.innerHTML = '';
+
+                // Ajouter de nouvelles options basées sur les données renvoyées
+                data.forEach(function (url) {
+                    let option = document.createElement('option');
+                    option.value = url;
+                    option.textContent = url;
+                    urlSelector.appendChild(option);
+                });
+            })
+            .catch(error => {
+                console.error('Erreur lors de la récupération des URLs', error);
             });
- 
-            // If there is only one URL, trigger the change event manually
-            if (data.length === 1) {
-                urlSelector.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        } else {
-            console.log('No URLs returned or not in expected format:', data);
-        }
-    })
-    .catch(error => {
-        // Handle errors here
-        console.error('Error fetching URLs', error);
     });
-     // Fonction pour générer des couleurs de manière aléatoire
-     function generateColors(count) {
-            var colors = [];
-            for (var i = 0; i < count; i++) {
-                colors.push(getRandomColor());
-            }
-            return colors;
+
+    // Écouteur d'événements pour les changements d'URL ou de catégorie
+    urlSelector.addEventListener('change', updateChart);
+    categorySelector.addEventListener('change', updateChart);
+
+    // Fonction pour mettre à jour le graphique
+    function updateChart() {
+        var selectedAnchor = anchorSelector.value;
+        var selectedURL = urlSelector.value;
+        var selectedCategory = categorySelector.value;
+
+        // Nettoyer le graphique existant s'il existe
+        if (barChart) {
+            barChart.destroy();
         }
 
-        // Fonction pour générer une couleur aléatoire
-        function getRandomColor() {
-            var letters = '0123456789ABCDEF';
-            var color = '#';
-            for (var i = 0; i < 6; i++) {
-                color += letters[Math.floor(Math.random() * 16)];
-            }
-            return color;
-        }
-        urlSelector.addEventListener('change', function () {
-    var selectedAnchor = anchorSelector.value;
-    var selectedURL = urlSelector.value;
-    var selectedCategory = categorySelector.value; // Récupérer la valeur du filtre sélectionné
+        // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et à la catégorie sélectionnée
+        fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
+            .then(response => response.json())
+            .then(data => {
+                // Traiter les données et mettre à jour le graphique
+                var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
+                var pairs = data.last_checked.map((date, index) => {
+                    return {
+                        date: new Date(date),
+                        value: data[selectedCategory][index]
+                    };
+                });
 
-    // Nettoyer le graphique existant
-    if (barChart) {
-        barChart.destroy();
-    }
+                var monthlyValues = {};
+                pairs.forEach(pair => {
+                    var month = pair.date.getMonth();
+                    if (!(month in monthlyValues) || pair.date > monthlyValues[month].date) {
+                        monthlyValues[month] = pair;
+                    }
+                });
 
-    var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
-    
-    // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et au filtre sélectionné
-    fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
-        .then(response => response.json())
-        .then(data => {
-            // Créer des paires de date-valeur
-            var pairs = data.last_checked.map((date, index) => {
-                return {
-                    date: new Date(date),
-                    value: data[selectedCategory][index]
-                };
-            });
+                var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
+                var dates = sortedMonths.map(month => monthNames[month]);
+                var values = sortedMonths.map(month => monthlyValues[month].value);
 
-            // Regrouper les valeurs par mois et conserver uniquement la valeur associée à la date la plus récente
-            var monthlyValues = {};
-            pairs.forEach(pair => {
-                var month = pair.date.getMonth();
-                if (!(month in monthlyValues) || pair.date > monthlyValues[month].date) {
-                    monthlyValues[month] = pair;
-                }
-            });
-
-            // Trier les mois
-            var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
-
-            // Extraire les mois triés et les valeurs correspondantes
-            var dates = sortedMonths.map(month => monthNames[month]);
-            var values = sortedMonths.map(month => monthlyValues[month].value);
-
-            // Créer un nouveau graphique à ligne pour afficher les nouvelles données
-            barChart = new Chart(barChartCtx, {
-                type: 'line',
-                data: {
-                    labels: dates, // Mois sur l'axe x
-                    datasets: [{
-                        label: selectedCategory, // Nom de la catégorie
-                        data: values, // Valeurs sur l'axe y
-                        borderColor: generateColors(1),
-                        fill: false
-                    }]
-                },
-                options: {
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: selectedCategory // Titre de l'axe y
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Mois de vérification' // Titre de l'axe x
+                // Créer un nouveau graphique à ligne pour afficher les nouvelles données
+                barChart = new Chart(barChartCtx, {
+                    type: 'line',
+                    data: {
+                        labels: dates,
+                        datasets: [{
+                            label: selectedCategory,
+                            data: values,
+                            borderColor: '#007bff', // couleur bleue
+                            fill: false
+                        }]
+                    },
+                    options: {
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: selectedCategory
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Mois de vérification'
+                                }
                             }
                         }
                     }
-                }
+                });
+            })
+            .catch(error => {
+                console.error('Erreur lors de la récupération des valeurs', error);
             });
-        })
-        .catch(error => {
-            // Gérer les erreurs ici
-            console.error('Erreur lors de la récupération des valeurs', error);
-        });
-});
-
-
-categorySelector.addEventListener('change', function () {
-    var selectedAnchor = anchorSelector.value;
-    var selectedURL = urlSelector.value;
-    var selectedCategory = categorySelector.value;
-
-    // Nettoyer le graphique existant
-    if (barChart) {
-        barChart.destroy();
     }
-
-    var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
-    // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et au filtre sélectionné
-    fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
-        .then(response => response.json())
-        .then(data => {
-            // Créer des paires de date-valeur
-            var pairs = data.last_checked.map((date, index) => {
-                return {
-                    date: new Date(date),
-                    value: data[selectedCategory][index]
-                };
-            });
-
-            // Regrouper les valeurs par mois et conserver uniquement la valeur associée à la date la plus récente
-            var monthlyValues = {};
-            pairs.forEach(pair => {
-                var month = pair.date.getMonth();
-                if (!(month in monthlyValues) || pair.date > monthlyValues[month].date) {
-                    monthlyValues[month] = pair;
-                }
-            });
-
-            // Trier les mois
-            var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
-
-            // Extraire les mois triés et les valeurs correspondantes
-            var dates = sortedMonths.map(month => monthNames[month]);
-            var values = sortedMonths.map(month => monthlyValues[month].value);
-
-            // Créer un nouveau graphique à ligne pour afficher les nouvelles données
-            barChart = new Chart(barChartCtx, {
-                type: 'line',
-                data: {
-                    labels: dates, // Mois sur l'axe x
-                    datasets: [{
-                        label: selectedCategory, // Nom de la catégorie
-                        data: values, // Valeurs sur l'axe y
-                        borderColor: generateColors(1),
-                        fill: false
-                    }]
-                },
-                options: {
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: selectedCategory // Titre de l'axe y
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Mois de vérification' // Titre de l'axe x
-                            }
-                        }
-                    }
-                }
-            });
-        })
-        .catch(error => {
-            // Gérer les erreurs ici
-            console.error('Erreur lors de la récupération des valeurs', error);
-        });
 });
 
-});
-    </script>
+
+
+</script>
             </div>
         </div>
     </div>
+
 
 </body

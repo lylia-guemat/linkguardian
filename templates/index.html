@@ -506,7 +506,37 @@
         .user-profile:hover .dropdown-content {
         display: block;
         }
-    </style>    
+
+        .confirm-dialog1 {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5); /* Fond semi-transparent pour l'arrière-plan */
+        z-index: 9999;
+    }
+
+    .confirm-content1 {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background-color: #fff;
+        padding: 20px;
+        border: 1px solid #ccc;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        width: 400px; /* Largeur de la boîte de dialogue */
+        height: 200px; /* Hauteur de la boîte de dialogue */
+    }
+    </style>  
+    
+    
 </head>
 <body>
     
@@ -597,6 +627,9 @@
                     <i class="fa fa-sync-alt"></i> Supprimer tous les sites
                 </button>
             </form>
+
+            
+                        
 <!-- Style CSS pour centrer la boîte de dialogue -->
 <style>
     .confirm-dialog {
@@ -628,10 +661,11 @@
     }
 </style>
 
+
 <!-- Boîte de dialogue de confirmation -->
 <div class="confirm-dialog" id="confirm-dialog">
     <div class="confirm-content">
-        <p>Voulez-vous supprimer tous les sites ?</p>
+        <p>Voulez-vous supprimer tous les urls ?</p>
         <div class="button-container">
             <button id="confirm-yes">Oui</button>
             <button id="confirm-no">Non</button>
@@ -734,9 +768,47 @@
                                 <!-- Div séparateur pour l'espace -->
                                 <div style="width: 10px;"></div>
                                 <!-- Ajoutez des boutons ou des liens pour éditer/supprimer ici -->
-                                <form action="{{ url_for('delete_site', site_id=site.id) }}" method="post">
-                                    <button type="submit" class="btn btn-danger delete-button">Supprimer</button>
+                                <div class="confirm-dialog" id="confirm-dialog-{{ site.id }}">
+                                    <div class="confirm-content">
+                                        <p>Voulez-vous supprimer cette URL ?</p>
+                                        <div class="button-container">
+                                            <button id="confirm-yes-{{ site.id }}">Oui</button>
+                                            <button id="confirm-no-{{ site.id }}">Non</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <form id="delete-form-{{ site.id }}" action="{{ url_for('delete_site', site_id=site.id) }}" method="post">
+                                    <button type="button" class="btn btn-danger delete-button" id="delete-button-{{ site.id }}">Supprimer</button>
                                 </form>
+                                
+                                <script>
+                                    document.addEventListener('DOMContentLoaded', function () {
+                                        {% for site in sites %}
+                                        var deleteButton{{ site.id }} = document.getElementById('delete-button-{{ site.id }}');
+                                        var confirmDialog{{ site.id }} = document.getElementById('confirm-dialog-{{ site.id }}');
+                                        var confirmYes{{ site.id }} = document.getElementById('confirm-yes-{{ site.id }}');
+                                        var confirmNo{{ site.id }} = document.getElementById('confirm-no-{{ site.id }}');
+                                        var deleteForm{{ site.id }} = document.getElementById('delete-form-{{ site.id }}');
+                                
+                                        // Afficher la boîte de dialogue de confirmation lorsque le bouton "Supprimer" est cliqué
+                                        deleteButton{{ site.id }}.addEventListener('click', function () {
+                                            confirmDialog{{ site.id }}.style.display = 'block';
+                                        });
+                                
+                                        // Si l'utilisateur clique sur "Oui", soumettre le formulaire
+                                        confirmYes{{ site.id }}.addEventListener('click', function () {
+                                            deleteForm{{ site.id }}.submit();
+                                        });
+                                
+                                        // Si l'utilisateur clique sur "Non", masquer la boîte de dialogue
+                                        confirmNo{{ site.id }}.addEventListener('click', function () {
+                                            confirmDialog{{ site.id }}.style.display = 'none';
+                                        });
+                                        {% endfor %}
+                                    });
+                                </script>
+                            
                             </div>
                         </td>
                         
@@ -749,5 +821,21 @@
         <div style="height: 15px;"></div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var deleteButton = document.getElementById('deleteButton');
+            var deleteForm = document.getElementById('deleteForm');
+    
+            deleteButton.addEventListener('click', function () {
+                // Afficher une boîte de dialogue de confirmation
+                var isConfirmed = confirm("Voulez-vous supprimer cette URL ?");
+    
+                // Si l'utilisateur a confirmé, soumettre le formulaire
+                if (isConfirmed) {
+                    deleteForm.submit();
+                }
+            });
+        });
+    </script>
 </body>
 </html>

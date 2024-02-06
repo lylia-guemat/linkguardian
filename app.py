@@ -32,6 +32,7 @@ import pika
 from sqlalchemy import case, func
 from copy import deepcopy
 from sqlalchemy import and_
+from sqlalchemy import or_
 import threading
 from flask_executor import Executor
 
@@ -307,7 +308,7 @@ async def check_and_update_website_data(session, website):
                 website.num_outlinks_ext = data.get('numOutLinksExt', 0)
                 
                 print("j'affiche la réponse status", response.status)
-                print("*******µµµµµµµµµ",website.page_value, website.page_trust, website.bas, website.backlinks_external, website.num_outlinks_ext+"*****************")
+                print("***",website.page_value, website.page_trust, website.bas, website.backlinks_external, website.num_outlinks_ext+"*****************")
                 # Vous devez ensuite commettre ces modifications dans la base de données
             else:
                 # Gestion des erreurs si l'API ne répond pas comme prévu
@@ -471,6 +472,44 @@ def add_site():
 """********************************************************Récupération des site depuis la bdd*************************************************************************************"""
 # cette fonction construit une requête pour récupérer les sites associés à l'utilisateur actuellement connecté, applique des filtres et un tri,
 # convertit les champs de date en heure de Paris, récupère les résultats de la base de données, et rend la page d'accueil avec ces résultats
+"""@app.route('/')
+ # Ce décorateur protège la route
+def index():
+    sort_by = request.args.get('sort', 'url')
+    filter_status = request.args.get('status')
+    filter_tag = request.args.get('tag')
+
+    # Liste des champs valides pour le tri
+    valid_sort_fields = ['url', 'status_code', 'tag', 'link_to_check', 'anchor_text', 'source_plateforme']
+
+    # Utilisez la valeur par défaut si le champ de tri n'est pas valide
+    if sort_by not in valid_sort_fields:
+        sort_by = 'url'
+
+    # Construire la requête de base
+    query = db.session.query(Website).filter(Website.user_id == current_user.id)
+
+    # Appliquer les filtres si présents
+    if filter_status:
+        query = query.filter(Website.status_code == filter_status)
+    if filter_tag:
+        query = query.filter(Website.tag == filter_tag)
+
+    # Supprimer les doublons d'URL
+    query = query.group_by(Website.url, Website.anchor_text)
+
+    # Trier les résultats
+    if sort_by == 'url':
+        query = query.order_by(Website.url.asc())
+    elif sort_by == 'status_code':
+        query = query.order_by(Website.status_code.asc())
+    # Ajoutez d'autres options de tri si nécessaire
+
+    # Exécuter la requête et récupérer les résultats
+    sites = query.all()
+    print("popular",sites)
+    return render_template('index.html', sites=sites, username=current_user.username)
+"""
 @app.route('/')
 @login_required  # Ce décorateur protège la route
 def index():
@@ -510,8 +549,6 @@ def index():
     return render_template('index.html', sites=sites, username=current_user.username)
 
 
-
-
 # fonction automatise le processus de mise à jour des données Babbar pour les sites qui n'ont pas encore ces données. Elle parcourt tous les sites sans données Babbar,
 # effectue la mise à jour pour chaque site, et redirige ensuite l'utilisateur vers la page d'accueil.
 @app.route('/update_babbar_data')
@@ -545,9 +582,23 @@ def check_anchor_presence(html_content, anchor_text):
 def delete_site(site_id):
     site_to_delete = Website.query.get(site_id)
     if site_to_delete:
+        # Récupérer les doublons en fonction des critères spécifiques
+        duplicates = Website.query.filter(and_(
+            Website.url == site_to_delete.url,
+            Website.anchor_text == site_to_delete.anchor_text,
+            Website.id != site_to_delete.id  # Exclure le site à supprimer de la liste des doublons
+        )).all()
+
+        # Supprimer les doublons de la base de données
+        for duplicate in duplicates:
+            db.session.delete(duplicate)
+        
+        # Supprimer le site sélectionné
         db.session.delete(site_to_delete)
+        
         db.session.commit()
     return redirect(url_for('index'))
+
 
 
 @app.route('/delete_all_sites', methods=['POST'])
@@ -662,6 +713,39 @@ async def check_google_indexation(session, url):
 # conçue pour être déclenchée via une requête POST sur la route /check_all_sites. Elle envoie des messages à une file d'attente RabbitMQ,
 # chaque message contenant les détails d'un site, afin d'initier la vérification de tous les sites enregistrés dans la base de données.
 # Route pour vérifier tous les sites
+"""@app.route('/check_all_sites', methods=['POST'])
+def check_all_sites():
+    print("Début de la préparation des messages pour la vérification des sites")
+
+    # Connexion à RabbitMQ
+    connection = pika.BlockingConnection(pika.ConnectionParameters('localhost'))
+    channel = connection.channel()
+    channel.queue_declare(queue='site_check_queue')
+
+    # Récupérer tous les sites
+    subquery = db.session.query(Website.url, func.max(Website.last_checked).label('max_last_checked')) \
+                         .group_by(Website.url).subquery()
+
+    # Requête principale pour récupérer les enregistrements avec la date last_checked la plus récente par URL
+    sites = db.session.query(Website).join(subquery,
+                                            db.and_(Website.url == subquery.c.url,
+                                                    Website.last_checked == subquery.c.max_last_checked)).all()
+    for site in sites:
+        # Préparer le message avec les détails du site
+        message = json.dumps({
+            "url": site.url,
+            "link_to_check": site.link_to_check,
+            "anchor_text": site.anchor_text,
+            
+        })
+        channel.basic_publish(exchange='',
+                              routing_key='site_check_queue',
+                              body=message)
+
+    connection.close()
+    print(f"Messages envoyés pour {len(sites)} sites")
+    return jsonify({'success': True, 'message': 'Les sites sont en cours de vérification'})"""
+    
 @app.route('/check_all_sites', methods=['POST'])
 def check_all_sites():
     print("Début de la préparation des messages pour la vérification des sites")
@@ -688,9 +772,6 @@ def check_all_sites():
     connection.close()
     print(f"Messages envoyés pour {len(sites)} sites")
     return jsonify({'success': True, 'message': 'Les sites sont en cours de vérification'})
-
-    
-
 
 # route pour l'upload de fichier excel contenant les sites à vérifier
 # cette fonction permet d'importer des données à partir d'un fichier Excel, crée de nouveaux objets Website dans la base de données,
@@ -978,7 +1059,14 @@ def backlink_analysis():
         Website.url == subquery.c.url,
         Website.last_checked == subquery.c.max_last_checked
     )
-    ).filter(Website.user_id == user_id).group_by(Website.link_follow_status).all()
+    ).filter(
+    Website.user_id == user_id,
+    or_(
+        Website.link_follow_status != None,  # Exclure les lignes avec link_follow_status NULL
+        Website.link_follow_status != ''     # Exclure les lignes avec link_follow_status vide (si nécessaire)
+    )
+).group_by(Website.link_follow_status).all()
+
     follow_counts = {"follow": 0, "nofollow": 0}
     for status, count in follow_counts_query:
         if status.lower() == 'follow':
@@ -1005,7 +1093,12 @@ def backlink_analysis():
         Website.url == subquery.c.url,
         Website.last_checked == subquery.c.max_last_checked
     )
-   ).filter(Website.user_id == user_id).group_by(Website.link_status).all()
+   ).filter(Website.user_id == user_id, 
+            or_(
+       Website.user_id == user_id,
+       Website.link_status != 'Erreur de vérification'
+    )
+            ).group_by(Website.link_status).all()
 
     source_url_counts = {"Lien présent": 0, "Lien absent": 0}
     for status, count in source_url_counts_query:
@@ -1013,6 +1106,7 @@ def backlink_analysis():
             source_url_counts['Lien présent'] += count
         elif status.lower() == 'lien absent':
             source_url_counts['Lien absent'] += count
+
 
     anchor_stats = get_anchor_data(user_id)
     outlinks_stats = get_outlinks_data(user_id)
@@ -1035,10 +1129,13 @@ def get_anchor_data(user_id):
     subquery = db.session.query(
         Website.url,
         func.max(Website.last_checked).label('max_last_checked'),
-                  Website.user_id
+        Website.user_id
     ).filter(
         Website.user_id == user_id
     ).group_by(Website.url).subquery()
+
+    # Requête pour compter le nombre total de liens avec la date last_checked la plus récente entre les doublons
+    total_links = db.session.query(func.count()).select_from(subquery).scalar()
 
     # Requête principale pour récupérer les données d'ancres pour les URL avec la date last_checked la plus récente
     anchor_data = db.session.query(
@@ -1046,11 +1143,13 @@ def get_anchor_data(user_id):
         func.count(Website.id).label('count')
     ).join(
         subquery,
-        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
+        and_(
+            Website.url == subquery.c.url, 
+            Website.last_checked == subquery.c.max_last_checked
+        )
     ).filter_by(user_id=user_id).group_by(Website.anchor_text).all()
 
     # Calcul des statistiques des ancres
-    total_links = db.session.query(func.count(Website.id)).filter_by(user_id=user_id).scalar()
     anchor_stats = []
     for anchor, count in anchor_data:
         percentage = (count / total_links) * 100 if total_links > 0 else 0
@@ -1111,7 +1210,7 @@ def get_urls():
 
     # Formattez les résultats en une liste d'URLs
     urls = [url[0] for url in urls_query]
-
+    print("les urls sont là", urls)
     return jsonify(urls)
 
 def get_page_value_data(user_id):
@@ -1134,7 +1233,7 @@ def get_page_value_data(user_id):
     ).filter(
         Website.user_id == user_id
     ).all()
-
+    
     # Formattez les résultats
     return [{'anchor_text': data.anchor_text, 'url': data.url, 'page_value': data.page_value} for data in page_value_data]
 
@@ -1248,6 +1347,7 @@ def get_values():
     else:
         # Retournez une réponse vide si aucune valeur n'est trouvée
         return jsonify({})
+
 
 # cette fonction est utilisée pour déconnecter l'utilisateur et le rediriger vers la page de connexion de l'application Flask.
 @app.route('/logout')
