@@ -6,12 +6,14 @@ import pika
 import json
 import asyncio
 from aiohttp import ClientSession
-from app import app, check_link_presence_and_follow_status_async, check_google_indexation  # Importez l'instance de l'application Flask
+from app import app, check_link_presence_and_follow_status_async, check_google_indexation, import_data  # Importez l'instance de l'application Flask
 from models import db, Website
 from datetime import datetime
 from sqlalchemy import desc
 from flask import jsonify
-from flask_socketio import SocketIO, send
+from flask_socketio import SocketIO
+from flask import Flask, request, jsonify
+
 
 # Initialisez l'extension SocketIO
 socketio = SocketIO(app)
@@ -27,6 +29,7 @@ async def process_site(data):
             # Appeler vos fonctions asynchrones
             link_data = await check_link_presence_and_follow_status_async(session, url, link_to_check, anchor_text)
             index_status = await check_google_indexation(session, url)
+
 
             # Décomposer les données de link_data
             link_present, anchor_present, follow_status = link_data
@@ -53,7 +56,6 @@ async def process_site(data):
                                    num_outlinks_ext= site.num_outlinks_ext,
                                    status_code= site.status_code,
                                    tag= site.tag
-
                                    )
 
                 # Mettre à jour les informations du site dans la base de données
