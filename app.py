@@ -3,6 +3,7 @@ from flask_login import login_user, logout_user, current_user, login_required
 from database import db
 from flask_migrate import Migrate
 import requests
+import urllib.parse
 from models import Website
 from bs4 import BeautifulSoup
 from datetime import datetime,timedelta
@@ -27,37 +28,36 @@ from aiohttp import ClientSession, ClientTimeout
 from asyncio import Semaphore
 import json
 from flask import jsonify
-from sqlalchemy import func
+from sqlalchemy import func, desc
 import pika
-from sqlalchemy import case, func
+from sqlalchemy import case
 from copy import deepcopy
 from sqlalchemy import and_
 from sqlalchemy import or_
-import threading
+import re
 from flask_executor import Executor
 
 
 
 SECONDS_BETWEEN_REQUESTS = 150
 
-# Constantes pour les limitations de l'API
-SEMAPHORE_BABBAR = Semaphore(10)  # Exemple: 10 requêtes simultanées max pour Babbar
+
+SEMAPHORE_BABBAR = Semaphore(10)  
 MAX_CONCURRENT_REQUESTS = 10
-SEMAPHORE_YOURTEXTGURU = Semaphore(2)  # Exemple: 2 requêtes simultanées max pour YourTextGuru
+SEMAPHORE_YOURTEXTGURU = Semaphore(2)  
 request_counter = 0
-# Session aiohttp avec un timeout global
 AIOHTTP_TIMEOUT = ClientTimeout(total=30)
 
 
 
 
 app = Flask(__name__)
-app.secret_key = 'dfsdfsdfdfsdfsdfsdfsdfsdfsdfsdffsd'  # Remplacez ceci par une clé secrète réelle
+app.secret_key = 'dfsdfsdfdfsdfsdfsdfsdfsdfsdfsdffsd' 
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
 db.init_app(app)
 migrate = Migrate(app, db)
 login_manager = LoginManager()
-login_manager.login_view = 'login'  # Le nom de la fonction de vue de connexion
+login_manager.login_view = 'login'  
 login_manager.init_app(app)
 executor = Executor(app)
 
@@ -89,7 +89,7 @@ async def fetch_status(session, url):
         return url, 'Timeout'
     except aiohttp.ClientError as e:
         return url, f'Erreur Client: {e}'
-    except Exception as e:  # Pour d'autres types d'erreurs
+    except Exception as e: 
         return url, f'Erreur Générale: {e}'
     
 
@@ -98,7 +98,7 @@ async def fetch_status(session, url):
 # Les résultats sont renvoyés sous la forme d'une liste de tuples contenant l'URL et le statut ou le message d'erreur.    
 async def check_websites(websites, max_concurrent_tasks=50):
     semaphore = Semaphore(max_concurrent_tasks)
-    timeout = aiohttp.ClientTimeout(total=30)  # 30 secondes pour l'ensemble de la requête
+    timeout = aiohttp.ClientTimeout(total=30)  
 
     async def fetch_with_limit(url):
         async with semaphore:
@@ -120,7 +120,7 @@ async def fetch_with_retry(session, url, max_retries=3):
                 return url, response.status
         except (asyncio.TimeoutError, aiohttp.ClientError):
             if attempt < max_retries - 1:
-                await asyncio.sleep(2)  # Attente avant de réessayer
+                await asyncio.sleep(2)  
                 continue
             else:
                 return url, 'Échec après plusieurs tentatives'
@@ -133,16 +133,15 @@ async def fetch_with_retry(session, url, max_retries=3):
 def update_website_data(url_to_check, data):
     site = Website.query.filter_by(url=url_to_check).first()
     if site:
-        # Assurez-vous que les clés utilisées ici correspondent exactement à celles fournies par l'API Babbar
+       
         site.page_value = data.get('pageValue', 0)
         site.page_trust = data.get('pageTrust', 0)
         site.bas = data.get('babbarAuthorityScore', 0)
         site.backlinks_external = data.get('backlinksExternal', 0)
         site.num_outlinks_ext = data.get('numOutLinksExt', 0)
         
-        # Sauvegarder les changements dans la base de données
+       
         db.session.commit()
-        # Rafraîchissement de l'instance site
         db.session.refresh(site)
         print(f"Données mises à jour avec succès pour {url_to_check}")
     else:
@@ -157,7 +156,6 @@ def update_website_statuses(results):
         if website:
             website.status_code = status
             db.session.commit()
-# Créez une file d'attente qui sera utilisée pour stocker les demandes d'API
 url_queue = Queue()
 
 
@@ -169,7 +167,7 @@ url_queue = Queue()
 
 
 def fetch_url_data(url_to_check, async_mode=True):
-    global request_counter  # Pour modifier la variable globale
+    global request_counter 
 
     payload = {"url": url_to_check}
     headers = {
@@ -196,13 +194,10 @@ def fetch_url_data(url_to_check, async_mode=True):
             print(f"Échec de la récupération des données pour {url_to_check} : {response.status_code}")
             print("Response text:", response.text)
 
-        # Incrémenter le compteur de requêtes
         request_counter += 1
 
-        # Si le nombre de requêtes atteint 10, introduire un délai
         if not async_mode and request_counter >= MAX_CONCURRENT_REQUESTS:
             time.sleep(SECONDS_BETWEEN_REQUESTS)
-            # Réinitialiser le compteur de requêtes
             request_counter = 0
 
     except requests.exceptions.RequestException as e:
@@ -220,9 +215,7 @@ def perform_check_status(site_id):
             response = requests.get(site.url, allow_redirects=True)
             site.status_code = response.status_code
 
-            # Définir html_content avec le contenu de la réponse
             html_content = response.content
-            # Utiliser la nouvelle fonction pour vérifier la présence du lien et son statut Follow/Nofollow
             link_present, follow_status = check_link_presence_and_follow_status(html_content, site.link_to_check)
             anchor_present = check_anchor_presence(response.content, site.anchor_text)
 
@@ -230,7 +223,6 @@ def perform_check_status(site_id):
             site.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
             site.link_follow_status = follow_status if link_present else None
             site.last_checked = datetime.utcnow()
-             # Vérification d'indexation Google via SERPAPI
             params = {
                 "engine": "google",
                 "q": f"site:{site.url}",
@@ -247,7 +239,6 @@ def perform_check_status(site_id):
             site.link_status = "Erreur de vérification"
             site.anchor_status = "Erreur de vérification"
             site.last_checked = datetime.utcnow()
-            # Maintenant, nous mettons également à jour les données de Babbar
             fetch_url_data(site.url, async_mode=False)
             db.session.commit()
 
@@ -293,8 +284,7 @@ def signup():
 # asynchrone. Elle utilise la gestion des exceptions pour gérer les erreurs potentielles lors des appels asynchrones.
 async def check_and_update_website_data(session, website):
     print("test NOONE TESTTTTT")
-    async with SEMAPHORE_BABBAR:  # Utilisation du sémaphore pour Babbar
-        # Ici, vous feriez votre appel à l'API Babbar avec aiohttp
+    async with SEMAPHORE_BABBAR:  
         
         try:
             response = await session.post(
@@ -308,7 +298,6 @@ async def check_and_update_website_data(session, website):
 
             if response.status == 200:
                 data = await response.json()
-                # Mise à jour des données de Babbar dans l'objet website
                 website.page_value = data.get('pageValue', 0)
                 website.page_trust = data.get('pageTrust', 0)
                 website.bas = data.get('babbarAuthorityScore', 0)
@@ -317,12 +306,11 @@ async def check_and_update_website_data(session, website):
                 
                 print("j'affiche la réponse status", response.status)
                 print("***",website.page_value, website.page_trust, website.bas, website.backlinks_external, website.num_outlinks_ext+"*****************")
-                # Vous devez ensuite commettre ces modifications dans la base de données
             else:
-                # Gestion des erreurs si l'API ne répond pas comme prévu
+               
                 print(f"Erreur avec l'API Babbar pour le site {website.url}: {response.status}")
         except Exception as e:
-            # Gestion des exceptions globales
+           
             print(f"Erreur lors de l'appel à l'API Babbar pour le site {website.url}: {e}")
 
     # Ici, vous vérifiez la présence du lien et de l'ancre
@@ -335,17 +323,15 @@ async def check_and_update_website_data(session, website):
             soup = BeautifulSoup(content, 'html.parser')
             link_present = any(link['href'] == website.link_to_check for link in soup.find_all('a', href=True))
             anchor_present = any(website.anchor_text in link.text for link in soup.find_all('a'))
-            # Mise à jour des statuts du lien et de l'ancre
             website.link_status = "Lien présent" if link_present else "Lien absent"
             website.anchor_status = "Ancre présente" if anchor_present else "Ancre absente"
         else:
-            # Gestion des erreurs de réponse HTTP
+           
             print(f"Erreur de réponse HTTP pour le site {website.url}: {response.status}")
     except Exception as e:
-        # Gestion des exceptions lors de la récupération de la page
+       
         print(f"Erreur lors de la récupération du site {website.url}: {e}")
 
-    # Ne pas oublier de commettre les changements à la fin
     asyncio.get_event_loop().run_in_executor(None, db.session.commit)
 
 
@@ -386,7 +372,6 @@ def check_link_presence_and_follow_status(html_content, link_to_check):
         parsed_href = urlparse(href)
         href_slug = parsed_href.path
 
-        # Vérifie si le lien correspond à l'URL complète ou juste au slug
         if href == link_to_check or href_slug == slug:
             follow_status = 'follow' if 'rel' not in link.attrs or 'nofollow' not in link['rel'] else 'nofollow'
             return True, follow_status
@@ -412,18 +397,16 @@ async def check_link_presence_and_follow_status_async(session, url, link_to_chec
                     parsed_href = urlparse(href)
                     href_slug = parsed_href.path
 
-                    # Vérifie si le lien correspond à l'URL complète ou juste au slug
                     if href == link_to_check or href_slug == slug:
                         link_present = True
                         follow_status = 'follow' if 'rel' not in link.attrs or 'nofollow' not in link['rel'] else 'nofollow'
-                        break  # Sortie de la boucle dès qu'un lien correspondant est trouvé
+                        break 
 
                 anchor_present = any(anchor_text in link.text for link in soup.find_all('a'))
                 return link_present, anchor_present, follow_status
             else:
                 return False, False, None
     except Exception as e:
-        # Gérer l'exception
         return False, False, None
 
 
@@ -439,20 +422,16 @@ def add_site():
     source_plateforme = request.form.get('source_plateforme')
 
     if url:
-        # Effectuez une requête HTTP pour obtenir le contenu HTML de l'URL
         try:
             response = requests.get(url)
-            response.raise_for_status()  # Cela va lever une exception pour les codes de statut 4xx/5xx
+            response.raise_for_status()  
             html_content = response.text
 
             
-            # Vérifiez la présence de l'URL et de l'ancre
             link_present = check_link_presence(html_content, link_to_check)
             anchor_present = check_anchor_presence(html_content, anchor_text)
-            # Vérifiez si le lien est en dofollow ou nofollow
             link_present, follow_status = check_link_presence_and_follow_status(html_content, link_to_check)
             
-            # Créez l'objet du site avec toutes les informations vérifiées
             new_site = Website(
                 url=url, tag=tag, link_to_check=link_to_check, anchor_text=anchor_text,
                 source_plateforme=source_plateforme, user_id=current_user.id,
@@ -465,7 +444,6 @@ def add_site():
             db.session.add(new_site)
             db.session.commit()
 
-            # Maintenant que nous avons un ID pour le site, vérifiez son statut
             perform_check_status(new_site.id)
 
         except requests.RequestException as e:
@@ -474,44 +452,74 @@ def add_site():
     return redirect(url_for('index'))
 
 
-
 @app.route('/')
-@login_required  # Ce décorateur protège la route
+@login_required
 def index():
     sort_by = request.args.get('sort', 'url')
+    order = request.args.get('order', 'desc')
     filter_status = request.args.get('status')
     filter_tag = request.args.get('tag')
+    filter_link_follow = request.args.get('link_follow_status')
+    filter_google_indexation = request.args.get('google_index_status')
+    filter_page_value = request.args.get('page_value')
+    filter_page_trust = request.args.get('page_trust')
+    filter_bas = request.args.get('bas')
+    filter_backlinks = request.args.get('backlinks_external')
+    filter_outlinks = request.args.get('num_outlinks_ext')
 
-    # Liste des champs valides pour le tri
-    valid_sort_fields = ['url', 'status_code', 'tag', 'link_to_check', 'anchor_text', 'source_plateforme']
+    valid_sort_fields = ['url', 'status_code', 'tag', 'link_to_check', 'anchor_text', 'source_plateforme', 'link_follow_status', 'google_index_status', 'page_value', 'page_trust',
+                          'bas', 'backlinks_external', 'num_outlinks_ext']
 
-    # Utilisez la valeur par défaut si le champ de tri n'est pas valide
     if sort_by not in valid_sort_fields:
         sort_by = 'url'
 
-    # Construire la requête de base
     query = db.session.query(Website).filter(Website.user_id == current_user.id)
 
-    # Appliquer les filtres si présents
     if filter_status:
         query = query.filter(Website.status_code == filter_status)
     if filter_tag:
         query = query.filter(Website.tag == filter_tag)
+    
+    if filter_link_follow:
+        query = query.filter(Website.link_follow_status == filter_link_follow)
 
-    # Supprimer les doublons d'URL
+    if filter_google_indexation:
+        query = query.filter(Website.google_index_status == filter_google_indexation)    
+
+    if filter_page_value:
+        query = query.filter(Website.page_value == filter_page_value)   
+
+    if filter_page_trust:
+        query = query.filter(Website.page_trust == filter_page_trust)   
+
+    if filter_bas:
+        query = query.filter(Website.bas == filter_bas)
+
+    if filter_backlinks:
+        query = query.filter(Website.backlinks_external == filter_backlinks)                 
+
+    if filter_outlinks:
+        query = query.filter(Website.num_outlinks_ext == filter_outlinks)  
+
     query = query.group_by(Website.url, Website.anchor_text)
 
-    # Trier les résultats
-    if sort_by == 'url':
-        query = query.order_by(Website.url.asc())
-    elif sort_by == 'status_code':
-        query = query.order_by(Website.status_code.asc())
-    # Ajoutez d'autres options de tri si nécessaire
+    # Tri par défaut (URL)
+    default_sort_key = lambda x: x.url
+    sites = sorted(query.all(), key=default_sort_key)
 
-    # Exécuter la requête et récupérer les résultats
-    sites = query.all()
-    print("popular",sites)
+    # Appliquer le tri seulement si une colonne différente est sélectionnée
+    if sort_by != 'url':
+        # Déterminer la fonction de tri pour la colonne sélectionnée
+        sort_key = lambda x: getattr(x, sort_by)
+
+        # Appliquer le tri en fonction de l'ordre demandé
+        if order == 'asc':
+            sites = sorted(sites, key=sort_key)
+        else:
+            sites = sorted(sites, key=sort_key, reverse=True)
+
     return render_template('index.html', sites=sites, username=current_user.username)
+
 
 
 # fonction automatise le processus de mise à jour des données Babbar pour les sites qui n'ont pas encore ces données. Elle parcourt tous les sites sans données Babbar,
@@ -519,12 +527,11 @@ def index():
 @app.route('/update_babbar_data')
 @login_required
 def update_babbar_data():
-    # Sélectionnez tous les sites sans données Babbar
     sites_to_update = Website.query.filter_by(page_value=None).all()
 
     for site in sites_to_update:
         fetch_url_data(site.url, async_mode=False)
-        db.session.commit()  # Vous pouvez choisir de commit après chaque mise à jour ou en dehors de la boucle pour toutes les mises à jour en une fois
+        db.session.commit() 
 
     return redirect(url_for('index'))
 
@@ -547,28 +554,24 @@ def check_anchor_presence(html_content, anchor_text):
 def delete_site(site_id):
     site_to_delete = Website.query.get(site_id)
     if site_to_delete:
-        # Récupérer les doublons en fonction des critères spécifiques
         duplicates = Website.query.filter(and_(
             Website.url == site_to_delete.url,
             Website.anchor_text == site_to_delete.anchor_text,
-            Website.id != site_to_delete.id  # Exclure le site à supprimer de la liste des doublons
+            Website.id != site_to_delete.id  
         )).all()
 
-        # Supprimer les doublons de la base de données
         for duplicate in duplicates:
             db.session.delete(duplicate)
-        
-        # Supprimer le site sélectionné
         db.session.delete(site_to_delete)
         
         db.session.commit()
     return redirect(url_for('index'))
 
 
-
+ # cette fonction sert à Supprimer tous les sites de la base de données
 @app.route('/delete_all_sites', methods=['POST'])
 def delete_all_sites():
-    # Supprimer tous les sites de la base de données
+
     Website.query.delete()
     db.session.commit()
     return redirect(url_for('index'))
@@ -585,7 +588,7 @@ def tag_color(tag_name):
         "partirpascher": "#679A26",
         "promocroisiere": "#0378A6"
     }
-    return colors.get(tag_name.lower(), 'default_color')  # Utiliser 'default_color' comme couleur de secours
+    return colors.get(tag_name.lower(), 'default_color')  
 
     
 
@@ -626,7 +629,7 @@ async def fetch_url_data_async(urls_to_check):
         "Authorization": "Bearer lrU6gM7ev17v45DTS45dqznlEVvoapsNIotq5aQMeusGOtemdrWlqcpkIIMv"
     }
 
-    batch_size = 5  # Nombre d'URLs à traiter à la fois
+    batch_size = 5 
     for i in range(0, len(payload_list), batch_size):
         batch_payload = payload_list[i:i+batch_size]
         async with aiohttp.ClientSession() as session:
@@ -638,8 +641,6 @@ async def fetch_url_data_async(urls_to_check):
                         db.session.commit()
                     else:
                         print(f"Échec de la récupération des données pour {payload['url']} : {response.status}")
-
-            # Attendre avant de traiter le prochain lot
             await asyncio.sleep(150)  # Attendre 1 minute entre les lots
 
 
@@ -656,7 +657,6 @@ async def check_google_indexation(session, url):
         "location": "France",
         "api_key": "2d616e924f3b0d90bdcecdae5de3ab32605022360f9598b9c6d25e5a0ed80db5"
     }
-    # Print avant d'envoyer la requête
     print(f"Envoi de la requête SERPAPI pour l'URL: {url}")
     try: 
         async with session.get("https://serpapi.com/search.json", params=params) as response:
@@ -664,26 +664,21 @@ async def check_google_indexation(session, url):
 
             if response.status == 200:
                 data = await response.json()
-                print(f"Réponse SERPAPI pour {url}: {data}")  # Débogage: Affiche la réponse
-                # Print des premiers éléments de la réponse pour le débogage
+                print(f"Réponse SERPAPI pour {url}: {data}") 
                 print(f"Premières données reçues de SERPAPI pour {url}: {data['organic_results'][:1]}")
                 is_indexed = "Indexé !" if any(url in result.get('link', '') for result in data.get("organic_results", [])) else "Non indexé"
-                # Print du résultat d'indexation
                 print(f"Résultat d'indexation pour {url}: {is_indexed}")
                 return is_indexed
             else:
-                # Print en cas de réponse non réussie
                 print(f"Erreur de réponse de SERPAPI pour {url}: Status {response.status}")
     except Exception as e:
-        print(f"Exception lors de la vérification de l'indexation pour {url}: {e}")  # Débogage: Affiche l'erreur
+        print(f"Exception lors de la vérification de l'indexation pour {url}: {e}")  
         is_indexed = "Non indexé"
         return is_indexed
         
 @app.route('/get_latest_sites_data')
 def get_latest_sites_data():
-    # Récupérer les données les plus récentes depuis la base de données
     sites = Website.query.group_by(Website.url).order_by(func.max(Website.last_checked).desc()).all()
-    # Convertir les données en un format JSON
     sites_data = [{
         "url": site.url,
         "link_to_check": site.link_to_check,
@@ -702,36 +697,25 @@ def get_latest_sites_data():
     print("$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$ ELLE MARCHE $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$")
     return jsonify({'sites': sites_data})
 
+
+
 ##################################################################################################################################################################################################
 # conçue pour être déclenchée via une requête POST sur la route /check_all_sites. Elle envoie des messages à une file d'attente RabbitMQ,
 # chaque message contenant les détails d'un site, afin d'initier la vérification de tous les sites enregistrés dans la base de données.
 # Route pour vérifier tous les sites
 
-
-    
-
-
-
-"""########################################################################IIICIII############################################################################################"""
-# route pour l'upload de fichier excel contenant les sites à vérifier
-# cette fonction permet d'importer des données à partir d'un fichier Excel, crée de nouveaux objets Website dans la base de données,
-# et lance un traitement asynchrone pour ces sites nouvellement importés. La fonction prend en charge la gestion de fichiers, 
-# la lecture de données Excel, la création d'objets SQLAlchemy, et l'exécution de tâches asynchrones.
 @app.route('/check_all_sites', methods=['POST'])
 def check_all_sites():
     print("Début de la préparation des messages pour la vérification des sites")
     if request.method == 'POST':
         try:
-            # Connexion à RabbitMQ avec des paramètres de connexion ajustés
             parameters = pika.ConnectionParameters('localhost', connection_attempts=5, retry_delay=10)  
             connection = pika.BlockingConnection(parameters)
             channel = connection.channel()
             channel.queue_declare(queue='site_check_queue')
-            
-            # Récupérer tous les sites
+
             sites = Website.query.group_by(Website.url).order_by(func.max(Website.last_checked).desc()).all()
             for site in sites:
-                # Préparer le message avec les détails du site
                 message = json.dumps({
                     "url": site.url,
                     "link_to_check": site.link_to_check,
@@ -741,15 +725,13 @@ def check_all_sites():
                                     routing_key='site_check_queue',
                                     body=message)
             
-            # Lancement du traitement asynchrone des sites
             asyncio.run(process_websites(sites))
             
             flash("Toutes les URLs ont été ajoutées et traitées", "success")
-            connection.close()  # Fermeture de la connexion une fois que les messages ont été envoyés
+            connection.close()  
             
             return redirect(url_for('index'))
         except pika.exceptions.AMQPConnectionError as e:
-            # Gérer les erreurs de connexion à RabbitMQ
             flash('Erreur de connexion à RabbitMQ', 'error')
             return redirect(url_for('index'))
     else:
@@ -788,9 +770,8 @@ def import_data():
                     db.session.add(new_site)
                     websites.append(new_site)
 
-            db.session.commit()  # Commit des nouveaux sites en base de données
+            db.session.commit()  
 
-            # Lancement du traitement asynchrone des sites
             asyncio.run(process_websites(websites))
             get_latest_sites_data()
             print("£££££££££££££££££££££££££££££££££££££££££££££££££££££££££££££££££££")
@@ -806,7 +787,6 @@ def import_data():
 
 # traiter en parallèle plusieurs sites web de manière asynchrone. Pour chaque site, elle appelle une fonction asynchrone
 # check_and_update_website_data qui effectue une vérification et une mise à jour des données
-
 async def process_websites(websites):
 
     async with ClientSession() as session:
@@ -827,20 +807,12 @@ async def check_status(site_id):
     site = Website.query.get(site_id)
     if site:
         try:
-            # Créez une copie de l'instance site
             site_copy = deepcopy(site)
+            perform_check_status(site.id) 
+            fetch_url_data(site.url, async_mode=False)  
+            site.last_checked = datetime.utcnow() 
+            db.session.commit()  
 
-            # Perform check status
-            perform_check_status(site.id)  # Vérifiez le statut du lien et l'ancre
-
-            # Fetch URL data
-            fetch_url_data(site.url, async_mode=False)  # Mettez à jour les données Babbar
-
-            # Mettez à jour les données de l'instance site
-            site.last_checked = datetime.utcnow()  # Nouvelle date de vérification
-            db.session.commit()  # Sauvegardez les changements dans la base de données
-
-            # Créez une nouvelle entrée avec les données de la copie
             new_site = Website(
                 url=site_copy.url,
                 status_code=site_copy.status_code,
@@ -862,10 +834,9 @@ async def check_status(site_id):
             )
 
             db.session.add(new_site)
-            db.session.commit()  # Sauvegardez tous les changements dans la base de données
+            db.session.commit()  
 
         except RequestException as e:
-            # Gérer les erreurs de requête
             print(f"Erreur de requête : {e}")
 
     return redirect(url_for('index'))
@@ -882,7 +853,7 @@ async def check_and_update_sites(sites):
             site.status_code = status
             if status == 200:
                 link_present, anchor_present = await check_link_and_anchor(site.url, site.link_to_check, site.anchor_text)
-                site.link_status = "Lien présent" if link_present else "URL non présente"
+                site.link_status = "Lien présent" if link_present else "Lien absent"
                 site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
             else:
                 site.link_status = "Erreur de vérification"
@@ -911,8 +882,6 @@ def configuration():
     if request.method == 'POST':
         sms_enabled = request.form.get('sms_enabled') == 'on'
         phone_number = request.form.get('phone_number')
-        # Ici, sauvegardez les configurations dans votre base de données
-        # Par exemple, supposons qu'il y ait une seule instance de configuration
         config = Configuration.query.first()
         if not config:
             config = Configuration()
@@ -927,9 +896,6 @@ def configuration():
         return render_template('configuration.html', config=config)
     
 
-
-
-#Systeme de queue pour l'api babbar.tech
 
 # permet d'ajouter des URL à une file d'attente en réponse à des requêtes POST. Elle offre un mécanisme simple pour planifier des tâches en ajoutant
 # des URLs à une file d'attente depuis l'extérieur de l'application Flask.
@@ -952,11 +918,11 @@ def process_url_queue():
         if not url_queue.empty():
             url_to_check = url_queue.get()
             print(f"Traitement de l'URL: {url_to_check}")
-            fetch_url_data(url_to_check)  # Votre fonction existante pour appeler l'API
-            url_queue.task_done()  # Marque la tâche comme terminée
-            time.sleep(SECONDS_BETWEEN_REQUESTS) # Attendez 60 secondes ou le temps approprié selon votre limite d'API
+            fetch_url_data(url_to_check)  
+            url_queue.task_done()  
+            time.sleep(SECONDS_BETWEEN_REQUESTS) 
         else:
-            time.sleep(10)  # Si la file d'attente est vide, vérifiez à nouveau après un court délai
+            time.sleep(10) 
 
 
 
@@ -988,8 +954,7 @@ def sitemap_index_xml():
 @app.route('/backlink-analysis')
 @login_required
 def backlink_analysis():
-    user_id = current_user.id  # Obtenez l'ID de l'utilisateur connecté
-    # Récupération des données des statuts HTTP
+    user_id = current_user.id  
     subquery = db.session.query(
     Website.url,
     func.max(Website.last_checked).label('max_last_checked')
@@ -997,6 +962,7 @@ def backlink_analysis():
     Website.user_id == user_id
     ).group_by(Website.url).subquery()
 
+    
 # ******************************Requête principale pour récupérer les données de statut HTTP pour les URL avec la date last_checked la plus récente***************************
     status_counts_query = db.session.query(
     Website.status_code,
@@ -1011,8 +977,9 @@ def backlink_analysis():
 
     print(status_counts_query)
 
-    status_counts = {"200": 0, "3XX": 0, "4XX": 0, "5XX": 0, "404": 0}
+    status_counts = {"200": 0, "3XX": 0, "4XX": 0, "5XX": 0}
     for status, count in status_counts_query:
+        print("le status code : ", status)
         if status == 200:
             status_counts["200"] += count
         elif 300 <= status < 400:
@@ -1020,11 +987,8 @@ def backlink_analysis():
         elif 400 <= status < 500:
             status_counts["4XX"] += count
         elif 500 <= status < 600:
-            status_counts["5XX"] += count
-        elif status == 404:
-            status_counts["404"] += count    
+            status_counts["5XX"] += count   
 
-    # Récupération des données des liens Follow/NoFollow
     subquery = db.session.query(
     Website.url,
     func.max(Website.last_checked).label('max_last_checked')
@@ -1032,7 +996,6 @@ def backlink_analysis():
     Website.user_id == user_id
     ).group_by(Website.url).subquery()
 
-    # Requête principale pour récupérer les données de statut de suivi de lien pour les URL avec la date last_checked la plus récente
     follow_counts_query = db.session.query(
     Website.link_follow_status,
     func.count(Website.link_follow_status)
@@ -1045,8 +1008,8 @@ def backlink_analysis():
     ).filter(
     Website.user_id == user_id,
     or_(
-        Website.link_follow_status != None,  # Exclure les lignes avec link_follow_status NULL
-        Website.link_follow_status != ''     # Exclure les lignes avec link_follow_status vide (si nécessaire)
+        Website.link_follow_status != None,  
+        Website.link_follow_status != ''   
     )
 ).group_by(Website.link_follow_status).all()
 
@@ -1057,8 +1020,7 @@ def backlink_analysis():
         elif status.lower() == 'nofollow':
             follow_counts['nofollow'] += count
             
-    # Appel à la nouvelle fonction pour obtenir les données des ancres        
-    # Fetch data for source URL counts
+
     subquery = db.session.query(
     Website.url,
     func.max(Website.last_checked).label('max_last_checked')
@@ -1128,201 +1090,52 @@ def backlink_analysis():
     outlinks_stats = get_outlinks_data(user_id)
     google_index_data = get_google_index_data(user_id)
     google_index_data_tag = get_google_index_data_tag(user_id)
-    page_value_data = get_page_value_data(user_id)
-    page_trust_data = get_page_trust_data(user_id)
     anchor_data = get_anchor_data(user_id)
     anchor_stats = get_anchor_data(user_id)
     tag_stats1 = get_tag_data(user_id)
     tag_data = get_tag_data(user_id)
 
-    # Passer les données au template
     return render_template('backlink_analysis.html', status_counts=status_counts, follow_counts=follow_counts, anchor_stats=anchor_stats, tag_stats1=tag_stats1,
-    source_url_counts=source_url_counts,outlinks_stats=outlinks_stats, google_index_data=google_index_data, page_value_data=page_value_data, tag_data=tag_data,
-      page_trust_data=page_trust_data, anchor_data=anchor_data, tag_stats=tag_stats, site_stats=site_stats,google_index_data_tag=google_index_data_tag )
+    source_url_counts=source_url_counts,outlinks_stats=outlinks_stats, google_index_data=google_index_data, tag_data=tag_data, anchor_data=anchor_data, 
+    tag_stats=tag_stats, site_stats=site_stats,google_index_data_tag=google_index_data_tag,)
 
 
-#  fournit une analyse statistique des textes d'ancrage utilisés par un utilisateur, en calculant le nombre de liens et le pourcentage associé pour chaque texte d'ancre.
-# Ces statistiques peuvent être utiles pour comprendre la diversité des ancres de liens dans le contenu associé à un utilisateur spécifique.
+@app.route('/get_anchor_diversity_data', methods=['GET'])
+def get_anchor_diversity_data():
+    tag = request.args.get('tag')
+    user_id = current_user.id 
+    tag = request.args.get('tag')
+  
+    anchor_stats = get_anchor_data_tag(user_id, tag)
+    # Renvoyer les données au format JSON
+    return jsonify(anchor_stats)
 
-def get_anchor_data(user_id):
-    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque URL
-    subquery = db.session.query(
-        Website.url,
-        func.max(Website.last_checked).label('max_last_checked'),
-        Website.user_id
-    ).filter(
-        Website.user_id == user_id
-    ).group_by(Website.url).subquery()
+@app.route('/get_page_comparison_data', methods=['GET'])
+def get_page_comparison_data():
+    # Récupérer le tag de la requête
+    tag = request.args.get('tag')
+    user_id = current_user.id 
 
-    # Requête pour compter le nombre total de liens avec la date last_checked la plus récente entre les doublons
-    total_links = db.session.query(func.count()).select_from(subquery).scalar()
+    # Utiliser le tag pour récupérer les données de valeur de page et de confiance de page depuis la base de données
+    page_value_data = get_page_value_data_for_tag(user_id, tag)
+    page_trust_data = get_page_trust_data_for_tag(user_id, tag)
 
-    # Requête principale pour récupérer les données d'ancres pour les URL avec la date last_checked la plus récente
-    anchor_data = db.session.query(
-        Website.anchor_text, 
-        func.count(Website.id).label('count')
-    ).join(
-        subquery,
-        and_(
-            Website.url == subquery.c.url, 
-            Website.last_checked == subquery.c.max_last_checked
-        )
-    ).filter_by(user_id=user_id).group_by(Website.anchor_text).all()
-
-    # Calcul des statistiques des ancres
-    anchor_stats = []
-    for anchor, count in anchor_data:
-        percentage = (count / total_links) * 100 if total_links > 0 else 0
-        anchor_stats.append({'anchor': anchor, 'count': count, 'percentage': percentage})
-
-    return anchor_stats
-
-
-def get_tag_data(user_id):
-    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque URL
-    subquery = db.session.query(
-        Website.url,
-        func.max(Website.last_checked).label('max_last_checked'),
-        Website.user_id
-    ).filter(
-        Website.user_id == user_id
-    ).group_by(Website.url).subquery()
-
-    # Requête pour compter le nombre total de liens avec la date last_checked la plus récente entre les doublons
-    total_links = db.session.query(func.count()).select_from(subquery).scalar()
-
-    # Requête principale pour récupérer les données de tags pour les URL avec la date last_checked la plus récente
-    tag_data = db.session.query(
-        Website.tag, 
-        func.count(Website.id).label('count')
-    ).join(
-        subquery,
-        and_(
-            Website.url == subquery.c.url, 
-            Website.last_checked == subquery.c.max_last_checked
-        )
-    ).filter_by(user_id=user_id).group_by(Website.tag).all()
-
-    # Calcul des statistiques des tags
-    tag_stats = []
-    for tag, count in tag_data:
-        percentage = (count / total_links) * 100 if total_links > 0 else 0
-        tag_stats.append({'tag': tag, 'count': count, 'percentage': percentage})
-
-    return tag_stats
-
-def get_outlinks_data(user_id):
-    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque URL
-    subquery = db.session.query(
-        Website.url,
-        func.max(Website.last_checked).label('max_last_checked')
-    ).filter(
-        Website.user_id == user_id
-    ).group_by(Website.url).subquery()
-
-    # Requête principale pour récupérer les données d'outlinks pour les URL avec la date last_checked la plus récente
-    outlinks_data = db.session.query(
-        Website.anchor_text, 
-        func.count(Website.id).label('count')
-    ).join(
-        subquery,
-        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
-    ).filter(
-        Website.user_id == user_id,
-        Website.num_outlinks_ext.isnot(None)  # Assurez-vous que num_outlinks_ext n'est pas nul
-    ).group_by(Website.anchor_text).all()
-
-    # Calcul des statistiques des liens sortants
-    total_links = db.session.query(func.count(Website.id)).filter_by(user_id=user_id).scalar()
-    outlinks_stats = []
-    for anchor, count in outlinks_data:
-        percentage = (count / total_links) * 100 if total_links > 0 else 0
-        outlinks_stats.append({'anchor': anchor, 'count': count, 'percentage': percentage})
-
-    return outlinks_stats
-
-@app.route('/get_urls')
-def get_urls():
-    user_id = current_user.id  # Obtenez l'ID de l'utilisateur connecté
-    anchor_text = request.args.get('anchor_text')  # Obtenez l'ancre sélectionnée depuis la requête
-
-    # Sous-requête pour obtenir la date la plus récente pour chaque URL
-    subquery = db.session.query(
-        Website.url,
-        func.max(Website.last_checked).label('max_last_checked')
-    ).filter(
-        Website.user_id == user_id,
-        Website.anchor_text == anchor_text
-    ).group_by(Website.url).subquery()
-
-    # Requête principale pour récupérer les URLs avec la date last_checked la plus récente
-    urls_query = db.session.query(Website.url).join(
-        subquery,
-        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
-    ).all()
-
-    # Formattez les résultats en une liste d'URLs
-    urls = [url[0] for url in urls_query]
-    print("les urls sont là", urls)
-    return jsonify(urls)
-
-
-@app.route('/get_tag_urls')
-def get_tag_urls():
-    user_id = current_user.id
-    tag = request.args.get('tag')  # Modifier pour récupérer le tag sélectionné
-
-    # Sous-requête pour obtenir la date la plus récente pour chaque URL
-    subquery = db.session.query(
-        Website.url,
-        func.max(Website.last_checked).label('max_last_checked')
-    ).filter(
-        Website.user_id == user_id,
-        Website.tag == tag  # Modifier pour utiliser le champ tag
-    ).group_by(Website.url).subquery()
-
-    # Requête principale pour récupérer les URLs avec la date last_checked la plus récente
-    urls_query = db.session.query(Website.url).join(
-        subquery,
-        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
-    ).all()
-
-    # Formattez les résultats en une liste d'URLs
-    urls = [url[0] for url in urls_query]
-    return jsonify(urls)
-
-def get_page_value_data(user_id):
-    # Sub-requête pour obtenir la date last_checked la plus récente pour chaque URL
-    subquery = db.session.query(
-        Website.url,
-        func.max(Website.last_checked).label('max_last_checked')
-    ).filter(
-        Website.user_id == user_id
-    ).group_by(Website.url).subquery()
-
-    # Requête principale pour récupérer les données de page_value pour les URL avec la date last_checked la plus récente
-    page_value_data = db.session.query(
-        Website.anchor_text,
-        Website.url,
-        Website.page_value
-    ).join(
-        subquery,
-        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
-    ).filter(
-        Website.user_id == user_id
-    ).all()
+    # Construire une structure de données avec les données récupérées
+    comparison_data = {
+        'page_value_data': page_value_data,
+        'page_trust_data': page_trust_data
+    }
     
-    # Formattez les résultats
-    return [{'anchor_text': data.anchor_text, 'url': data.url, 'page_value': data.page_value} for data in page_value_data]
+    # Renvoyer les données au format JSON
+    return jsonify(comparison_data)
 
-
-def get_page_trust_data(user_id):
-# Sub-requête pour obtenir la date last_checked la plus récente pour chaque URL
+def get_page_trust_data_for_tag(user_id, tag):
     subquery = db.session.query(
         Website.url,
         func.max(Website.last_checked).label('max_last_checked')
     ).filter(
-        Website.user_id == user_id
+        Website.user_id == user_id,  
+        Website.tag == tag
     ).group_by(Website.url).subquery()
 
 
@@ -1335,19 +1148,881 @@ def get_page_trust_data(user_id):
         and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
     ).filter(Website.user_id == user_id
     ).all()
+
     return [{'anchor_text': data.anchor_text, 'url': data.url, 'page_trust': data.page_trust} for data in page_trust_data]
 
 
-def get_google_index_data(user_id):
-    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque URL
+
+def get_page_value_data_for_tag(user_id, tag):
+
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag
+    ).group_by(Website.url).subquery()
+
+    page_value_data = db.session.query(
+        Website.anchor_text,
+        Website.url,
+        Website.page_value
+    ).join(
+        subquery,
+        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
+    ).filter(
+        Website.user_id == user_id
+    ).all()
+    
+    return [{'anchor_text': data.anchor_text, 'url': data.url, 'page_value': data.page_value} for data in page_value_data]
+
+
+def extract_domain_tag(url):
+    parsed_url = urlparse(url)
+    return parsed_url.netloc
+
+@app.route('/get_google_index_data_by_domain', methods=['GET'])
+def get_google_index_data_tag_by_domain():
+    tag = request.args.get('tag')
+    user_id = current_user.id
+    google_index_data = get_google_index_data_for_tag_by_domain(user_id, tag)
+    return jsonify(google_index_data)
+
+
+def get_google_index_data_for_tag_by_domain(user_id, tag):
+    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque ensemble de lignes identiques
+    latest_last_checked_subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag
+    ).group_by(
+        Website.url
+    ).subquery()
+
+    # Récupérer les enregistrements correspondant à la date last_checked la plus récente pour chaque doublon
+    latest_records_query = db.session.query(
+        Website.url,
+        Website.google_index_status,
+        func.count(Website.google_index_status)
+    ).join(
+        latest_last_checked_subquery,
+        and_(
+            Website.url == latest_last_checked_subquery.c.url,
+            Website.last_checked == latest_last_checked_subquery.c.max_last_checked
+        )
+    ).filter(
+        Website.user_id == user_id,
+        or_(
+            Website.google_index_status != None,  
+            Website.google_index_status != ''   
+        )
+    ).group_by(
+        Website.url,
+        Website.google_index_status
+    )
+
+    # Créer un dictionnaire pour stocker les comptes par domaine
+    domain_counts = {}
+
+    # Compter le nombre de pages indexées et non indexées par domaine
+    for url, index_status, count in latest_records_query.all():
+        domain = extract_domain(url)
+        if domain not in domain_counts:
+            domain_counts[domain] = {"indexed": 0, "not_indexed": 0}
+        if index_status.lower() == 'indexé !':
+            domain_counts[domain]["indexed"] += count
+        elif index_status.lower() == 'non indexé':
+            domain_counts[domain]["not_indexed"] += count
+
+    # Convertir les résultats en un format JSON compatible
+    google_index_data_json = {
+        'domains': domain_counts
+    }
+
+    return google_index_data_json
+
+@app.route('/get_google_index_data_tag', methods=['GET'])
+def get_google_index_data_tag_route():
+    tag = request.args.get('tag')
+    user_id = current_user.id
+    google_index_data = get_google_index_data_for_tag(user_id, tag)
+    return jsonify(google_index_data)
+
+
+def get_google_index_data_for_tag(user_id, tag):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag
+    ).group_by(Website.url).subquery()
+
+    google_index_data_tag = db.session.query(
+        Website.tag,
+        func.sum(case((Website.google_index_status == 'Indexé !', 1), else_=0)).label('count_indexed'),
+        func.sum(case((Website.google_index_status == 'Non indexé', 1), else_=0)).label('count_not_indexed')
+        ).join(
+          subquery,
+          and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
+        ).filter(
+            Website.user_id == user_id
+        ).group_by(Website.tag).all()
+
+    # Convertir les résultats en un format JSON compatible
+    google_index_data_json = {
+        'labels': [item.tag for item in google_index_data_tag],
+        'indexedCounts': [item.count_indexed for item in google_index_data_tag],
+        'notIndexedCounts': [item.count_not_indexed for item in google_index_data_tag]
+    }
+
+    return google_index_data_json
+
+
+
+@app.route('/get_follow_nofollow_counts_domain_tag')
+@login_required
+def get_follow_nofollow_counts_domain_tag():
+    tag = request.args.get('tag')  
+    user_id = current_user.id
+    follow_nofollow_counts = get_follow_nofollow_counts_domain_tag(user_id, tag)
+    return jsonify(follow_nofollow_counts)
+
+
+
+def get_follow_nofollow_counts_domain_tag(user_id, tag):
+    # Récupérer les comptes follow et nofollow pour chaque domaine en fonction du tag
+    domain_counts = {}
+    domains = db.session.query(Website.url.distinct()).filter_by(user_id=user_id, tag=tag).all()
+
+    for domain in domains:
+        domain_url = domain[0]
+        follow_count = db.session.query(func.count(Website.id)).filter_by(user_id=user_id, tag=tag, url=domain_url, link_follow_status='follow').scalar()
+        nofollow_count = db.session.query(func.count(Website.id)).filter_by(user_id=user_id, tag=tag, url=domain_url, link_follow_status='nofollow').scalar()
+        domain_counts[domain_url] = {"follow": follow_count, "nofollow": nofollow_count}
+
+    return domain_counts
+
+
+@app.route('/get_link_follow_status_counts_domain_table_tag')
+@login_required
+def get_link_follow_status_data_tableau():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    page = request.args.get('page', 1, type=int)  # Récupère le numéro de page, par défaut 1
+    user_id = current_user.id
+    link_follow_counts = get_link_follow_status_count_domain_table(user_id, tag, page)
+    
+    return jsonify(link_follow_counts)
+
+def get_link_follow_status_count_domain_table(user_id, tag, page):
+    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque ensemble de lignes identiques
+    latest_last_checked_subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag
+    ).group_by(
+        Website.url
+    ).subquery()
+
+    # Récupérer les enregistrements correspondant à la date last_checked la plus récente pour chaque doublon
+    latest_records_query = db.session.query(
+        Website.url,
+        Website.link_follow_status,
+        func.count(Website.link_follow_status)
+    ).join(
+        latest_last_checked_subquery,
+        and_(
+            Website.url == latest_last_checked_subquery.c.url,
+            Website.last_checked == latest_last_checked_subquery.c.max_last_checked
+        )
+    ).filter(
+        Website.user_id == user_id,
+        or_(
+            Website.link_follow_status != None,  
+            Website.link_follow_status != ''   
+        )
+    ).group_by(
+        Website.url,
+        Website.link_follow_status
+    )
+
+    # Paginer les résultats
+    link_follow_status_counts = latest_records_query.paginate(page=page, per_page=10)
+    
+    # Créer un dictionnaire pour stocker les comptes par domaine
+    domain_counts = {}
+
+    # Compter le nombre de liens pour chaque statut de lien par domaine
+    for url, link_status, count in link_follow_status_counts.items:
+        domain = extract_domain(url)
+        if domain not in domain_counts:
+            domain_counts[domain] = {"follow": 0, "nofollow": 0}
+        if link_status.lower() == 'follow':
+            domain_counts[domain]["follow"] += count
+        elif link_status.lower() == 'nofollow':
+            domain_counts[domain]["nofollow"] += count
+
+    # Créer un dictionnaire pour les données de la page actuelle
+    current_page_data = {
+        "total_pages": link_follow_status_counts.pages,
+        "current_page": page,
+        "data": domain_counts
+    }
+
+    return current_page_data
+
+
+
+@app.route('/get_source_url_counts_tag', methods=['GET'])
+def get_source_url_counts_tag():
+    tag = request.args.get('tag')
+    user_id = current_user.id
+    source_url_counts = get_source_url_counts_by_tag(tag, user_id)
+
+    return jsonify(source_url_counts)
+
+
+def get_source_url_counts_by_tag(tag, user_id):
+    subquery = db.session.query(
+    Website.url,
+    func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+    Website.user_id == user_id,
+    Website.tag == tag
+    ).group_by(Website.url).subquery()
+
+    source_url_counts_query = db.session.query(
+    Website.link_status,
+    func.count(Website.link_status)
+    ).join(
+    subquery,
+    and_(
+        Website.url == subquery.c.url,
+        Website.last_checked == subquery.c.max_last_checked
+    )
+   ).filter(Website.user_id == user_id, 
+            or_(
+       Website.user_id == user_id,
+       Website.link_status != 'Erreur de vérification'
+    )
+            ).group_by(Website.link_status).all()
+
+    source_url_counts = {"Lien présent": 0, "Lien absent": 0}
+    for status, count in source_url_counts_query:
+        if status.lower() == 'lien présent':
+            source_url_counts['Lien présent'] += count
+        elif status.lower() == 'lien absent' or status.lower() == 'URL non présente':
+            source_url_counts['Lien absent'] += count
+    return source_url_counts
+
+
+@app.route('/get_source_url_counts_tag_sites', methods=['GET'])
+def get_source_url_counts_tag1():
+    tag = request.args.get('tag')
+    print("*****************TAG*****************",tag)
+    user_id = current_user.id
+    source_url_counts = get_source_url_counts_by_tag1(tag, user_id)
+
+    return jsonify(source_url_counts)
+
+
+def get_source_url_counts_by_tag1(tag, user_id):
+    subquery = db.session.query(
+    Website.url,
+    func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+    Website.user_id == user_id,
+    Website.tag == tag
+    ).group_by(Website.url).subquery()
+
+    source_url_counts_query = db.session.query(
+    Website.link_status,
+    func.count(Website.link_status)
+    ).join(
+    subquery,
+    and_(
+        Website.url == subquery.c.url,
+        Website.last_checked == subquery.c.max_last_checked
+    )
+   ).filter(Website.user_id == user_id, 
+            or_(
+       Website.user_id == user_id,
+       Website.link_status != 'Erreur de vérification'
+    )
+            ).group_by(Website.link_status).all()
+
+    source_url_counts = {"Lien présent": 0, "Lien absent": 0}
+    for status, count in source_url_counts_query:
+        if status.lower() == 'lien présent':
+            source_url_counts['Lien présent'] += count
+        elif status.lower() == 'lien absent' or status.lower() == 'URL non présente':
+            source_url_counts['Lien absent'] += count
+    return source_url_counts
+
+@app.route('/get_follow_counts_tag')
+@login_required
+def get_follow_counts_tag_route():
+    tag = request.args.get('tag')  
+    user_id = current_user.id
+    follow_counts = get_follow_counts_tag(user_id, tag)
+    return jsonify(follow_counts)
+
+
+
+def get_follow_counts_tag(user_id, tag):
+    # Effectuez vos requêtes pour récupérer les données follow_counts en fonction du tag
+    subquery = db.session.query(
+    Website.url,
+    func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+    Website.user_id == user_id,
+    Website.tag == tag
+    ).group_by(Website.url).subquery()
+
+    follow_counts_query = db.session.query(
+    Website.link_follow_status,
+    func.count(Website.link_follow_status)
+    ).join(
+    subquery,
+    and_(
+        Website.url == subquery.c.url,
+        Website.last_checked == subquery.c.max_last_checked
+    )
+    ).filter(
+    Website.user_id == user_id,
+    or_(
+        Website.link_follow_status != None,  
+        Website.link_follow_status != ''   
+    )
+).group_by(Website.link_follow_status).all()
+
+    follow_counts = {"follow": 0, "nofollow": 0}
+    for status, count in follow_counts_query:
+        if status.lower() == 'follow':
+            follow_counts['follow'] += count
+        elif status.lower() == 'nofollow':
+            follow_counts['nofollow'] += count
+    return follow_counts
+
+
+@app.route('/get_urls_by_domain')
+def get_urls_by_domain():
+    domain = request.args.get('domain')
+    user_id = current_user.id
+    
+    # Subquery pour récupérer la dernière date last_checked pour chaque URL
     subquery = db.session.query(
         Website.url,
         func.max(Website.last_checked).label('max_last_checked')
     ).filter(
         Website.user_id == user_id
     ).group_by(Website.url).subquery()
+    
+    # Requête pour récupérer les URLs correspondant aux dernières dates last_checked
+    urls_query = db.session.query(Website.url).join(
+        subquery,
+        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
+    ).all()
 
-    # Requête principale pour récupérer les données d'indexation Google pour les URL avec la date last_checked la plus récente
+    urls = [url[0] for url in urls_query if extract_domain_tag(url[0]) == domain]
+    print("les urls sont là", urls)
+    return jsonify(urls)
+
+@app.route('/get_domain')
+@login_required
+def get_domaine_route():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    print(tag)
+    page = request.args.get('page', 1, type=int)  # Récupère le numéro de page, par défaut 1
+    user_id = current_user.id
+    status_counts = get_domaine(user_id, tag)
+    print("domain",status_counts)
+    return jsonify(status_counts)
+
+def get_domaine(user_id, tag):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked'),
+        Website.user_id,
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag 
+    ).group_by(Website.url).subquery()
+
+    # Récupérer toutes les données d'URLs pour le tag donné
+    url_data = db.session.query(subquery.c.url).all()
+
+    # Initialiser un ensemble pour stocker les domaines uniques
+    unique_domains = set()
+
+    # Extraire les domaines uniques des données d'URLs
+    for row in url_data:
+        domain = extract_domain(row[0])  # Fonction à implémenter pour extraire le domaine
+        unique_domains.add(domain)
+
+    # Convertir l'ensemble d'URLs en liste pour le retour
+    domain_list = list(unique_domains)
+
+    return domain_list
+
+
+@app.route('/get_status_counts_domain_table_tag')
+@login_required
+def get_http_status_data_tableau():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    page = request.args.get('page', 1, type=int)  # Récupère le numéro de page, par défaut 1
+    user_id = current_user.id
+    status_counts = get_status_count_domain_table(user_id, tag, page)
+    
+    return jsonify(status_counts)
+
+
+
+def get_status_count_domain_table(user_id, tag, page):
+    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque ensemble de lignes identiques
+    latest_last_checked_subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag
+    ).group_by(
+        Website.url,  # Vous pouvez ajuster les colonnes utilisées pour identifier les doublons
+        Website.status_code, 
+        # Ajoutez d'autres colonnes si nécessaire pour identifier les doublons
+    ).subquery()
+
+    # Récupérer les enregistrements correspondant à la date last_checked la plus récente pour chaque doublon
+    latest_records_query = db.session.query(
+        Website.url,
+        Website.status_code,
+        func.count(Website.status_code)
+    ).join(
+        latest_last_checked_subquery,
+        and_(
+            Website.url == latest_last_checked_subquery.c.url,
+            Website.last_checked == latest_last_checked_subquery.c.max_last_checked
+        )
+    ).group_by(
+        Website.url,
+        Website.status_code
+    )
+
+    # Paginer les résultats
+    statuses = latest_records_query.paginate(page=page, per_page=10)
+    
+    # Créer un dictionnaire pour stocker les comptes par domaine
+    domain_counts = {}
+
+    # Compter le nombre de lignes pour chaque statut code par domaine
+    for url, status, count in statuses.items:
+        domain = extract_domain(url)
+        if domain not in domain_counts:
+            domain_counts[domain] = {"200": 0, "3XX": 0, "4XX": 0, "5XX": 0}
+        if status == 200:
+            domain_counts[domain]["200"] += count
+        elif 300 <= status < 400:
+            domain_counts[domain]["3XX"] += count
+        elif 400 <= status < 500:
+            domain_counts[domain]["4XX"] += count
+        elif 500 <= status < 600:
+            domain_counts[domain]["5XX"] += count
+
+    # Créer un dictionnaire pour les données de la page actuelle
+    current_page_data = {
+        "total_pages": statuses.pages,
+        "current_page": page,
+        "data": domain_counts
+    }
+
+    return current_page_data
+
+@app.route('/get_status_counts_domain_tag')
+@login_required
+def get_http_status_data():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    user_id = current_user.id
+    status_counts = get_status_count_domain(user_id, tag)
+    return jsonify(status_counts)
+
+
+
+def get_status_count_domain(user_id, tag):
+    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque ensemble de lignes identiques
+    latest_last_checked_subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag
+    ).group_by(
+        Website.url,  # Vous pouvez ajuster les colonnes utilisées pour identifier les doublons
+        Website.status_code, 
+        # Ajoutez d'autres colonnes si nécessaire pour identifier les doublons
+    ).subquery()
+
+    # Récupérer les enregistrements correspondant à la date last_checked la plus récente pour chaque doublon
+    latest_records_query = db.session.query(
+        Website.url,
+        Website.status_code,
+        func.count(Website.status_code)
+    ).join(
+        latest_last_checked_subquery,
+        and_(
+            Website.url == latest_last_checked_subquery.c.url,
+            Website.last_checked == latest_last_checked_subquery.c.max_last_checked
+        )
+    ).group_by(
+        Website.url,
+        Website.status_code
+    ).all()
+
+    # Créer un dictionnaire pour stocker les comptes par domaine
+    domain_counts = {}
+
+    # Compter le nombre de lignes pour chaque statut code par domaine
+    for url, status, count in latest_records_query:
+        domain = extract_domain(url)
+        if domain not in domain_counts:
+            domain_counts[domain] = {"200": 0, "3XX": 0, "4XX": 0, "5XX": 0}
+        if status == 200:
+            domain_counts[domain]["200"] += count
+        elif 300 <= status < 400:
+            domain_counts[domain]["3XX"] += count
+        elif 400 <= status < 500:
+            domain_counts[domain]["4XX"] += count
+        elif 500 <= status < 600:
+            domain_counts[domain]["5XX"] += count
+
+    return domain_counts
+
+@app.route('/get_status_count_tag')
+@login_required
+def get_status_counts_tag_route():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    user_id = current_user.id
+    status_counts = get_status_counts_tag(user_id, tag)
+    return jsonify(status_counts)
+
+def get_status_counts_tag(user_id, tag):
+    # Sous-requête pour obtenir la date last_checked la plus récente pour chaque ensemble de lignes identiques
+    latest_last_checked_subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag
+    ).group_by(
+        Website.url,  # Vous pouvez ajuster les colonnes utilisées pour identifier les doublons
+        Website.status_code, 
+        # Ajoutez d'autres colonnes si nécessaire pour identifier les doublons
+    ).subquery()
+
+    # Récupérer les enregistrements correspondant à la date last_checked la plus récente pour chaque doublon
+    latest_records_query = db.session.query(
+        Website.status_code,
+        func.count(Website.status_code)
+    ).join(
+        latest_last_checked_subquery,
+        and_(
+            Website.url == latest_last_checked_subquery.c.url,
+            Website.last_checked == latest_last_checked_subquery.c.max_last_checked
+        )
+    ).group_by(Website.status_code).all()
+
+    # Créer le dictionnaire pour stocker les comptes
+    status_counts = {"200": 0, "3XX": 0, "4XX": 0, "5XX": 0}
+
+    # Compter le nombre de lignes pour chaque statut code
+    for status, count in latest_records_query:
+        if status == 200:
+            status_counts["200"] += count
+        elif 300 <= status < 400:
+            status_counts["3XX"] += count
+        elif 400 <= status < 500:
+            status_counts["4XX"] += count
+        elif 500 <= status < 600:
+            status_counts["5XX"] += count   
+
+    return status_counts
+
+def extract_domain(url):
+    parsed_url = urllib.parse.urlparse(url)
+    return parsed_url.netloc
+
+
+
+@app.route('/get_domaine_tag_backlinks')
+@login_required
+def get_domaine_tag_backlinks_route():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    limit = request.args.get('limit', type=int)  # Récupère le paramètre de requête 'limit', par défaut 10
+    offset = request.args.get('offset', type=int)  # Récupère le paramètre de requête 'offset', par défaut 0
+    user_id = current_user.id
+    anchor_stats = get_domaine_tag_backlinks(user_id, tag)
+    return jsonify(anchor_stats)
+
+
+def get_domaine_tag_backlinks(user_id, tag):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked'),
+        Website.user_id,
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag 
+    ).group_by(Website.url).subquery()
+
+    # Récupérer toutes les données d'URLs pour le tag donné
+    url_data = db.session.query(subquery.c.url).all()
+
+    # Initialiser un dictionnaire pour compter les occurrences de chaque domaine
+    domain_counts = {}
+
+    # Compter les occurrences de chaque domaine dans les données
+    for row in url_data:
+        domain = extract_domain(row[0])  # Fonction à implémenter pour extraire le domaine
+        if domain in domain_counts:
+            domain_counts[domain] += 1
+        else:
+            domain_counts[domain] = 1
+
+    # Calculer le nombre total d'URLs
+    total_urls = len(url_data)
+
+    # Calculer les pourcentages en fonction du nombre total d'URLs
+    domain_stats = []
+    for domain, count in domain_counts.items():
+        percentage = (count / total_urls) * 100 if total_urls > 0 else 0
+        domain_stats.append({'domain': domain, 'count': count, 'percentage': round(percentage, 2)})
+
+    return domain_stats
+
+@app.route('/get_domaine_tag')
+@login_required
+def get_domaine_tag_route():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    limit = request.args.get('limit', type=int)  # Récupère le paramètre de requête 'limit', par défaut 10
+    offset = request.args.get('offset', type=int)  # Récupère le paramètre de requête 'offset', par défaut 0
+    user_id = current_user.id
+    anchor_stats = get_domaine_tag(user_id, tag, limit, offset)
+
+    return jsonify(anchor_stats)
+
+def get_domaine_tag(user_id, tag, limit=10, offset=0):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked'),
+        Website.user_id,
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag 
+    ).group_by(Website.url).subquery()
+
+    total_urls = db.session.query(func.count()).select_from(subquery).scalar()
+    
+    # Récupérer les données d'URLs avec pagination
+    url_data = db.session.query(subquery.c.url).offset(offset).limit(limit).all()
+
+    # Extraire les domaines des URLs
+    domains = set()
+    for row in url_data:
+        domain = extract_domain(row[0])  # Fonction à implémenter pour extraire le domaine
+        domains.add(domain)
+
+    # Compter les occurrences de chaque domaine
+    domain_counts = {}
+    for domain in domains:
+        count = sum(1 for row in url_data if extract_domain(row[0]) == domain)
+        domain_counts[domain] = count
+
+    # Calculer les pourcentages
+    domain_stats = []
+    for domain, count in domain_counts.items():
+        percentage = (count / total_urls) * 100 if total_urls > 0 else 0
+        domain_stats.append({'domain': domain, 'count': count, 'percentage': round(percentage, 2)})
+
+    return domain_stats
+
+
+@app.route('/get_anchor_data_tag')
+@login_required
+def get_anchor_data_tag_route():
+    tag = request.args.get('tag')  # Récupère le paramètre de requête 'tag'
+    user_id = current_user.id
+    anchor_stats = get_anchor_data_tag(user_id, tag)
+    return jsonify(anchor_stats)
+    
+def get_anchor_data_tag(user_id, tag):
+    subquery = db.session.query(
+    Website.url,
+    func.max(Website.last_checked).label('max_last_checked'),
+    Website.user_id,
+    
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag 
+    ).group_by(Website.url).subquery()
+
+    total_links = db.session.query(func.count()).select_from(subquery).scalar()
+    anchor_data = db.session.query(
+        Website.anchor_text,
+        func.count(Website.id).label('count')
+    ).join(
+        subquery,
+        and_(
+            Website.url == subquery.c.url,
+            Website.last_checked == subquery.c.max_last_checked,
+            
+        )
+    ).filter(
+        Website.user_id == user_id,
+    ).group_by(Website.anchor_text).all()
+    
+    anchor_stats = []
+    for anchor, count in anchor_data:
+        percentage = (count / total_links) * 100 if total_links > 0 else 0
+        anchor_stats.append({'anchor': anchor, 'count': count, 'percentage': percentage}) 
+
+    return anchor_stats
+
+#  fournit une analyse statistique des textes d'ancrage utilisés par un utilisateur, en calculant le nombre de liens et le pourcentage associé pour chaque texte d'ancre.
+# Ces statistiques peuvent être utiles pour comprendre la diversité des ancres de liens dans le contenu associé à un utilisateur spécifique.
+def get_anchor_data(user_id):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked'),
+        Website.user_id
+    ).filter(
+        Website.user_id == user_id
+    ).group_by(Website.url).subquery()
+
+    total_links = db.session.query(func.count()).select_from(subquery).scalar()
+    anchor_data = db.session.query(
+        Website.anchor_text, 
+        func.count(Website.id).label('count')
+    ).join(
+        subquery,
+        and_(
+            Website.url == subquery.c.url, 
+            Website.last_checked == subquery.c.max_last_checked
+        )
+    ).filter_by(user_id=user_id).group_by(Website.anchor_text).all()
+    anchor_stats = []
+    for anchor, count in anchor_data:
+        percentage = (count / total_links) * 100 if total_links > 0 else 0
+        anchor_stats.append({'anchor': anchor, 'count': count, 'percentage': percentage})
+
+    return anchor_stats
+
+
+def get_tag_data(user_id):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked'),
+        Website.user_id
+    ).filter(
+        Website.user_id == user_id
+    ).group_by(Website.url).subquery()
+
+    total_links = db.session.query(func.count()).select_from(subquery).scalar()
+    tag_data = db.session.query(
+        Website.tag, 
+        func.count(Website.id).label('count')
+    ).join(
+        subquery,
+        and_(
+            Website.url == subquery.c.url, 
+            Website.last_checked == subquery.c.max_last_checked
+        )
+    ).filter_by(user_id=user_id).group_by(Website.tag).all()
+
+    tag_stats = []
+    for tag, count in tag_data:
+        percentage = (count / total_links) * 100 if total_links > 0 else 0
+        tag_stats.append({'tag': tag, 'count': count, 'percentage': percentage})
+
+    return tag_stats
+
+def get_outlinks_data(user_id):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id
+    ).group_by(Website.url).subquery()
+    outlinks_data = db.session.query(
+        Website.anchor_text, 
+        func.count(Website.id).label('count')
+    ).join(
+        subquery,
+        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
+    ).filter(
+        Website.user_id == user_id,
+        Website.num_outlinks_ext.isnot(None) 
+    ).group_by(Website.anchor_text).all()
+    total_links = db.session.query(func.count(Website.id)).filter_by(user_id=user_id).scalar()
+    outlinks_stats = []
+    for anchor, count in outlinks_data:
+        percentage = (count / total_links) * 100 if total_links > 0 else 0
+        outlinks_stats.append({'anchor': anchor, 'count': count, 'percentage': percentage})
+
+    return outlinks_stats
+
+@app.route('/get_urls')
+def get_urls():
+    user_id = current_user.id  
+    anchor_text = request.args.get('anchor_text')
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.anchor_text == anchor_text
+    ).group_by(Website.url).subquery()
+    urls_query = db.session.query(Website.url).join(
+        subquery,
+        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
+    ).all()
+
+    urls = [url[0] for url in urls_query]
+    print("les urls sont là", urls)
+    return jsonify(urls)
+
+
+@app.route('/get_tag_urls')
+def get_tag_urls():
+    user_id = current_user.id
+    tag = request.args.get('tag') 
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tag 
+    ).group_by(Website.url).subquery()
+
+    urls_query = db.session.query(Website.url).join(
+        subquery,
+        and_(Website.url == subquery.c.url, Website.last_checked == subquery.c.max_last_checked)
+    ).all()
+
+    urls = [url[0] for url in urls_query]
+    return jsonify(urls)
+
+
+
+def get_google_index_data(user_id):
+    subquery = db.session.query(
+        Website.url,
+        func.max(Website.last_checked).label('max_last_checked')
+    ).filter(
+        Website.user_id == user_id
+    ).group_by(Website.url).subquery()
     google_index_data = db.session.query(
         Website.anchor_text,
         func.sum(case((Website.google_index_status == 'Indexé !', 1), else_=0)).label('count_indexed'),
@@ -1363,7 +2038,6 @@ def get_google_index_data(user_id):
 
 
 def get_google_index_data_tag(user_id):
-    # Requête principale pour récupérer les données d'indexation Google pour les URL avec la date last_checked la plus récente
     subquery = db.session.query(
         Website.url,
         func.max(Website.last_checked).label('max_last_checked')
@@ -1372,7 +2046,7 @@ def get_google_index_data_tag(user_id):
     ).group_by(Website.url).subquery()
 
     google_index_data_tag = db.session.query(
-        Website.tag,  # Sélectionnez le champ tag au lieu de anchor_text
+        Website.tag,
         func.sum(case((Website.google_index_status == 'Indexé !', 1), else_=0)).label('count_indexed'),
         func.sum(case((Website.google_index_status == 'Non indexé', 1), else_=0)).label('count_not_indexed')
         ).join(
@@ -1391,15 +2065,13 @@ def get_values():
     user_id = current_user.id
     anchor_text = request.args.get('anchor_text')
     selected_url = request.args.get('url')
-
-    # Récupérez toutes les lignes correspondant à l'URL et à l'ancre spécifiées
     values_query = db.session.query(
         Website.page_value,
         Website.page_trust,
         Website.bas,
         Website.backlinks_external,
         Website.num_outlinks_ext,
-        Website.last_checked  # Ajoutez la colonne last_checked à la requête
+        Website.last_checked 
     ).filter(
         Website.user_id == user_id,
         Website.anchor_text == anchor_text,
@@ -1407,7 +2079,6 @@ def get_values():
     ).all()
 
     if values_query:
-        # Créez des listes pour stocker les valeurs de chaque colonne
         page_values = []
         page_trusts = []
         bas_values = []
@@ -1415,9 +2086,7 @@ def get_values():
         outlinks = []
         last_checked_dates = []
 
-        # Parcourez les résultats et extrayez les valeurs de chaque colonne
         for row in values_query:
-            # Vérifiez si les valeurs ne sont pas nulles avant de les ajouter aux listes
            if row.page_value is not None:
               page_values.append(row.page_value)
            if row.page_trust is not None:
@@ -1428,28 +2097,25 @@ def get_values():
               backlinks.append(row.backlinks_external)
            if row.num_outlinks_ext is not None:
               outlinks.append(row.num_outlinks_ext)
-
-            # Vérifiez si row.last_checked est différent de None avant de le formater
            if row.last_checked is not None:
               last_checked_dates.append(row.last_checked.strftime('%Y-%m-%d %H:%M:%S'))
            else:
-              last_checked_dates.append(None)  # ou une autre valeur par défaut si nécessaire
-               
-        # Formattez les résultats en un objet JSON
+              last_checked_dates.append(None) 
+ 
         values = {
             'page_value': page_values,
             'page_trust': page_trusts,
             'bas': bas_values,
             'backlinks': backlinks,
             'outlinks': outlinks,
-            'last_checked': last_checked_dates  # Ajoutez les dates à l'objet JSON
+            'last_checked': last_checked_dates 
         }
 
         print("j'affiche les valeurs", values)
         return jsonify(values)
     else:
-        # Retournez une réponse vide si aucune valeur n'est trouvée
         return jsonify({})
+
 
 @app.route('/get_values_tags')
 def get_values_tags():
@@ -1457,14 +2123,54 @@ def get_values_tags():
     tags = request.args.get('tags')
     selected_url = request.args.get('url')
 
-    # Récupérez toutes les lignes correspondant à l'URL et à l'ancre spécifiées
+    # Extraire le domaine de l'URL sélectionnée
+    selected_domain = urlparse(selected_url).netloc
+
+    values_query = db.session.query(
+        Website.url,
+        Website.page_value,
+        Website.page_trust,
+        Website.bas,
+        Website.backlinks_external,
+        Website.num_outlinks_ext,
+        Website.last_checked  
+    ).filter(
+        Website.user_id == user_id,
+        Website.tag == tags,
+        func.lower(extract_domain(Website.url)) == func.lower(selected_domain)  # Filtrer par domaine
+    ).all()
+
+    if values_query:
+        values = {
+            'urls': [row.url for row in values_query],  # Liste des URLs correspondantes
+            'page_values': [row.page_value for row in values_query],
+            'page_trusts': [row.page_trust for row in values_query],
+            'bas_values': [row.bas for row in values_query],
+            'backlinks': [row.backlinks_external for row in values_query],
+            'outlinks': [row.num_outlinks_ext for row in values_query],
+            'last_checked': [row.last_checked.strftime('%Y-%m-%d %H:%M:%S') if row.last_checked else None for row in values_query]
+        }
+
+        print("j'affiche les valeurs", values)
+        return jsonify(values)
+    else:
+        return jsonify({})
+    
+
+@app.route('/get_values_filter_tags')
+def get_values_filter_tags():
+    user_id = current_user.id
+    tags = request.args.get('tags')
+    print("le filtre", tags)
+    selected_url = request.args.get('url')
+
     values_query = db.session.query(
         Website.page_value,
         Website.page_trust,
         Website.bas,
         Website.backlinks_external,
         Website.num_outlinks_ext,
-        Website.last_checked  # Ajoutez la colonne last_checked à la requête
+        Website.last_checked  
     ).filter(
         Website.user_id == user_id,
         Website.tag == tags,
@@ -1472,7 +2178,6 @@ def get_values_tags():
     ).all()
 
     if values_query:
-        # Créez des listes pour stocker les valeurs de chaque colonne
         page_values = []
         page_trusts = []
         bas_values = []
@@ -1480,9 +2185,7 @@ def get_values_tags():
         outlinks = []
         last_checked_dates = []
 
-        # Parcourez les résultats et extrayez les valeurs de chaque colonne
         for row in values_query:
-            # Vérifiez si les valeurs ne sont pas nulles avant de les ajouter aux listes
            if row.page_value is not None:
               page_values.append(row.page_value)
            if row.page_trust is not None:
@@ -1493,38 +2196,36 @@ def get_values_tags():
               backlinks.append(row.backlinks_external)
            if row.num_outlinks_ext is not None:
               outlinks.append(row.num_outlinks_ext)
-
-            # Vérifiez si row.last_checked est différent de None avant de le formater
            if row.last_checked is not None:
               last_checked_dates.append(row.last_checked.strftime('%Y-%m-%d %H:%M:%S'))
            else:
-              last_checked_dates.append(None)  # ou une autre valeur par défaut si nécessaire
-               
-        # Formattez les résultats en un objet JSON
+              last_checked_dates.append(None)  
+  
         values = {
             'page_value': page_values,
             'page_trust': page_trusts,
             'bas': bas_values,
             'backlinks': backlinks,
             'outlinks': outlinks,
-            'last_checked': last_checked_dates  # Ajoutez les dates à l'objet JSON
+            'last_checked': last_checked_dates  
         }
 
         print("j'affiche les valeurs", values)
         return jsonify(values)
     else:
-        # Retournez une réponse vide si aucune valeur n'est trouvée
         return jsonify({})
     
+
+
 
 # cette fonction est utilisée pour déconnecter l'utilisateur et le rediriger vers la page de connexion de l'application Flask.
 @app.route('/logout')
 def logout():
     logout_user()
-    return redirect(url_for('login'))  # Redirige vers la page de connexion après la déconnexion
+    return redirect(url_for('login')) 
 
 
-# Lancez la fonction de traitement en arrière-plan
+
 Thread(target=process_url_queue).start()
 
 

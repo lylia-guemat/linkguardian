@@ -17,6 +17,7 @@
     <script src="https://cdn.skypack.dev/date-fns@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0"></script>
     <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
 
@@ -570,6 +571,7 @@
         .user-profile:hover .dropdown-content {
         display: block;
         }
+
    .chart-container {
     padding: 20px;
     background-color: #f8f8f8;
@@ -643,7 +645,7 @@
 </head>
 <body>    
     <div class="container-fluid">
-    <!-- Barre de navigation avec les liens -->
+      <!-- Barre de navigation avec les liens -->
         <nav class="navbar navbar-expand-lg navbar-light bg-light">
             <div class="container-fluid">
                 <!-- Logo et nom de l'outil alignés verticalement -->
@@ -683,19 +685,95 @@
             <button id="repartitionParSite" class="custom-button">Répartition par Site</button>
         </div>
         
-         
+      
+        
+   
         <div id="repartitionParAncreGraphs">
 
             <div>
                 <H4 style="margin-left: 630px; margin-top: 80px; margin-bottom: 120px; font-size: 36px;">La répartition des graphs pas Ancre</H4>
              </div>
 
-        <div class="container">
+             <div id="selector-container" style="margin-top: -50px; margin-left: 200px;">
+                <label for="site-selector" style="font-size: 25px;">Choisissez un site :</label>
+                <select id="site-selector-options">
+                    <!-- Option vide par défaut -->
+                    <option value="">Sélectionnez un site</option>
+            
+                    <!-- Options dynamiques depuis tag_data -->
+                    {% for tag in tag_data %}
+                        <option value="{{ tag.tag }}">{{ tag.tag }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <script>
+                // Récupérez la balise select
+                var selector = document.getElementById('site-selector-options');
+            
+                // Fonction pour mettre à jour les statistiques d'ancres sur la page
+                function updateAnchorStatistics(data) {
+                    var anchorTable = document.querySelector('#anchor-table-container table');
+                    // Supprimez toutes les lignes existantes sauf l'en-tête
+                    while (anchorTable.rows.length > 1) {
+                        anchorTable.deleteRow(1);
+                    }
+                    // Ajoutez les nouvelles données
+                    data.forEach(function(anchor) {
+                        var row = anchorTable.insertRow();
+                        var cell1 = row.insertCell(0);
+                        var cell2 = row.insertCell(1);
+                        var cell3 = row.insertCell(2);
+                        cell1.textContent = anchor.anchor;
+                        cell2.textContent = anchor.count;
+                        cell3.textContent = anchor.percentage.toFixed(2) + '%';
+                    });
+                }
+            
+                // Faites une requête AJAX pour récupérer les données d'ancres selon le tag sélectionné
+                function fetchDataAndUpdate(selectedTag) {
+                    fetch('/get_anchor_data_tag?tag=' + selectedTag)
+                        .then(function(response) {
+                            // Vérifiez si la réponse est ok
+                            if (!response.ok) {
+                                throw new Error('Erreur lors de la récupération des données d\'ancres');
+                            }
+                            // Analysez la réponse JSON
+                            return response.json();
+                        })
+                        .then(function(data) {
+                            // Réponse de la requête réussie
+                            // Vous pouvez traiter les données reçues ici et les afficher dans votre page
+                            // Example: Update the anchor statistics on your webpage
+                            updateAnchorStatistics(data);
+                        })
+                        .catch(function(error) {
+                            // Gestion des erreurs de la requête
+                            console.error(error);
+                        });
+                }
+            
+                // Ajoutez un écouteur d'événements pour écouter les changements de sélection
+                selector.addEventListener('change', function() {
+                    var selectedTag = selector.value;
+                    fetchDataAndUpdate(selectedTag);
+                });
+            
+                // Sélectionnez la première option après "Sélectionnez un site" par défaut et mettez à jour les données
+                document.addEventListener('DOMContentLoaded', function() {
+                    var selectedTag = selector.options[1].value;
+                    fetchDataAndUpdate(selectedTag);
+                });
+            </script>
+            
+         
+
+        <div class="container" style=" margin-top: 90px;">
             <!-- Première ligne : Tableau à gauche, Graphique à droite -->
             <div class="row mb-4">
                 <div class="col-lg-6 col-12 mb-4">
                     <!-- Tableau des Ancres -->
-                    <div class="table-container">
+                    <div class="table-container" id="anchor-table-container">
                         <h2>Tableau des Ancres</h2>
                         <table>
                             <tr>
@@ -703,18 +781,11 @@
                                 <th>Nombre</th>
                                 <th>Pourcentage</th>
                             </tr>
-                            {% for anchor in anchor_stats %}
-                            <tr>
-                                <td>{{ anchor['anchor'] }}</td>
-                                <td>{{ anchor['count'] }}</td>
-                                <td>{{ anchor['percentage']|round(2) }}%</td>
-                            </tr>
-                            {% endfor %}
+                            <!-- Les données d'ancres seront ajoutées ici dynamiquement -->
                         </table>
                     </div>
                 </div>
                 
-
 
                 <div class="col-lg-6 col-12 mb-4">
                     <!-- Graphique des Ancres -->
@@ -723,9 +794,42 @@
                         <canvas id="anchorPieChart" width="200" height="200"></canvas>
                         <!-- Script pour le graphique en camembert -->
                         <script>
-                            var anchorLabels = {{ anchor_stats|map(attribute='anchor')|list|tojson }};
-                            var anchorCounts = {{ anchor_stats|map(attribute='count')|list|tojson }};
-                            var anchorPercentages = {{ anchor_stats|map(attribute='percentage')|list|tojson }};
+                            
+                            function updateAnchorChart(data) {
+                                var anchorLabels = data.map(item => item.anchor);
+                                var anchorCounts = data.map(item => item.count);
+
+                                // Vérifiez si une instance de graphique existe déjà et si elle est valide
+                                if (window.anchorPieChart instanceof Chart && typeof window.anchorPieChart.destroy === 'function') {
+                                    window.anchorPieChart.destroy(); // Détruisez l'instance existante du graphique
+                                }
+
+                                var ctx = document.getElementById('anchorPieChart').getContext('2d');
+                                window.anchorPieChart = new Chart(ctx, {
+                                    type: 'pie',
+                                    data: {
+                                        labels: anchorLabels,
+                                        datasets: [{
+                                            data: anchorCounts,
+                                            backgroundColor: generateRandomColors(anchorLabels.length)
+                                        }]
+                                    },
+                                    options: {
+                                        responsive: true,
+                                        maintainAspectRatio: true
+                                    }
+                                });
+                            }
+                
+                            // Fonction pour récupérer les données des Ancres en fonction du tag sélectionné
+                            function fetchAnchorDataAndUpdate(tag) {
+                                fetch('/get_anchor_data_tag?tag=' + tag)
+                                    .then(response => response.json())
+                                    .then(data => {
+                                        updateAnchorChart(data);
+                                    })
+                                    .catch(error => console.error('Erreur lors de la récupération des données d\'ancres : ', error));
+                            }
                 
                             // Fonction pour générer des couleurs aléatoires
                             function generateRandomColors(numColors) {
@@ -737,20 +841,24 @@
                                 return colors;
                             }
                 
-                            var ctx = document.getElementById('anchorPieChart').getContext('2d');
-                            var anchorPieChart = new Chart(ctx, {
-                                type: 'pie',
-                                data: {
-                                    labels: anchorLabels,
-                                    datasets: [{
-                                        data: anchorCounts,
-                                        backgroundColor: generateRandomColors(anchorLabels.length)
-                                    }]
-                                },
-                                options: {
-                                    responsive: true,
-                                    maintainAspectRatio: true
-                                }
+                            // Ajoutez un écouteur d'événements pour détecter les changements de sélection
+                            document.getElementById('site-selector-options').addEventListener('change', function() {
+                                var selectedTag = this.value;
+                                fetchAnchorDataAndUpdate(selectedTag);
+                            });
+                
+                            // Sélectionnez la première option après "Sélectionnez un site" par défaut et mettez à jour les données
+                            document.addEventListener('DOMContentLoaded', function() {
+                                // Récupérer la première option après "Sélectionnez un site"
+                            var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+                            
+                            // Vérifier si une option est trouvée
+                            if (defaultTagOption) {
+                                var selectedTag = defaultTagOption.value;
+                                fetchAnchorDataAndUpdate(selectedTag);
+                            } else {
+                                console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
+                            }
                             });
                         </script>
                     </div>
@@ -774,27 +882,75 @@
             }
             return colors;
           }
-                    var ctx = document.getElementById('httpStatusChart').getContext('2d');
-                    var httpStatusChart = new Chart(ctx, {
-                        type: 'bar',
-                        data: {
-                            labels: ['200', '3XX', '4XX', '5XX'],
-                            datasets: [{
-                                label: 'Nombre de Pages',
-                                data: [{{ status_counts['200'] }}, {{ status_counts['3XX'] }}, {{ status_counts['4XX'] }}, {{ status_counts['5XX'] }}],
-                                backgroundColor: generateRandomColors(4),
-                                borderColor: generateRandomColors(4),
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            scales: {
-                                y: {
-                                    beginAtZero: true
-                                }
+          var httpStatusChart = null;
+          // Fonction pour mettre à jour le graphique des statuts HTTP
+            function updateHttpStatusChart(data) {
+                var ctx = document.getElementById('httpStatusChart').getContext('2d');
+                
+                // Vérifiez si une instance de graphique existe déjà
+                if (httpStatusChart instanceof Chart) {
+                    httpStatusChart.destroy(); // Détruisez l'instance existante du graphique
+                }
+
+                httpStatusChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['200', '3XX', '4XX', '5XX'],
+                        datasets: [{
+                            label: 'Nombre de Pages',
+                            data: [data['200'], data['3XX'], data['4XX'], data['5XX']],
+                            backgroundColor: generateRandomColors(4),
+                            borderColor: generateRandomColors(4),
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        scales: {
+                            y: {
+                                beginAtZero: true
                             }
                         }
-                    });
+                    }
+                });
+            }
+
+        // Fonction pour récupérer les données des statuts HTTP en fonction du tag sélectionné
+        function fetchStatusDataAndUpdate(tag) {
+            
+            fetch('/get_status_count_tag?tag=' + tag)
+                .then(response => response.json())
+                .then(data => {
+                   
+                    updateHttpStatusChart(data);
+                })
+                .catch(error => console.error('Erreur lors de la récupération des données de statut : ', error));
+        }
+
+                    document.addEventListener('DOMContentLoaded', function() {
+                // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                document.getElementById('site-selector-options').addEventListener('change', function() {
+                    var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+                    fetchStatusDataAndUpdate(selectedTag); // Mettre à jour les données du graphique en fonction du tag sélectionné
+                });
+
+                // Appel initial pour afficher les données par défaut
+                var options = document.querySelectorAll('#site-selector-options option');
+                var defaultTagOption = null;
+
+                // Trouver la deuxième option après celle avec la valeur vide
+                for (var i = 0; i < options.length; i++) {
+                    if (options[i].value !== "") {
+                        defaultTagOption = options[i].value;
+                        break;
+                    }
+                }
+
+                if (defaultTagOption !== null) {
+                    fetchStatusDataAndUpdate(defaultTagOption);
+                } else {
+                    console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
+                }
+            });
                 </script>
 
 
@@ -812,26 +968,63 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td>200</td>
-                                    <td>{{ status_counts['200'] }}</td>
+                                    <td  class="status-code" >200</td>
+                                    <td class="status-count" id="status-200" >{{ status_counts['200'] }}</td>
                                 </tr>
                                 <tr>
-                                    <td>3XX</td>
-                                    <td>{{ status_counts['3XX'] }}</td>
+                                    <td  class="status-code">3XX</td>
+                                    <td class="status-count" id="status-3XX">{{ status_counts['3XX'] }}</td>
                                 </tr>
                                 <tr>
-                                    <td>4XX</td>
-                                    <td>{{ status_counts['4XX'] }}</td>
+                                    <td  class="status-code">4XX</td>
+                                    <td class="status-count" id="status-4XX">{{ status_counts['4XX'] }}</td>
                                 </tr>
                                 <tr>
-                                    <td>5XX</td>
-                                    <td>{{ status_counts['5XX'] }}</td>
+                                    <td  class="status-code">5XX</td>
+                                    <td class="status-count" id="status-5XX">{{ status_counts['5XX'] }}</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             </div>
+            <script>
+                // Fonction pour récupérer les données des statuts HTTP en fonction du tag sélectionné
+                function fetchStatusCountsAndUpdate(tag) {
+                fetch('/get_status_count_tag?tag=' + tag)
+                    .then(response => response.json())
+                    .then(data => {
+                        
+                        // Mettre à jour les données dans le tableau
+                        Object.keys(data).forEach(statusCode => {
+                            const count = data[statusCode];
+                            // Sélectionner les éléments par leur classe et mettre à jour leur contenu
+                            const statusCountElement = document.querySelector('.status-count#status-' + statusCode);
+                            if (statusCountElement) {
+                                statusCountElement.textContent = count;
+                            }
+                        });
+                    })
+                    .catch(error => console.error('Erreur lors de la récupération des données de statut : ', error));
+            }
+
+                document.addEventListener('DOMContentLoaded', function() {
+                    // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                    document.getElementById('site-selector-options').addEventListener('change', function() {
+                        var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+                        fetchStatusCountsAndUpdate(selectedTag); // Mettre à jour les données du tableau en fonction du tag sélectionné
+                    });
+            
+                    // Appel initial pour afficher les données par défaut
+                    var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+                    if (defaultTagOption) {
+                        var selectedTag = defaultTagOption.value;
+                        fetchStatusCountsAndUpdate(selectedTag);
+                    } else {
+                        console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
+                    }
+                });
+            </script>
         </div>
        
 
@@ -852,15 +1045,46 @@
                             <tbody>
                                 <tr>
                                     <td>Follow</td>
-                                    <td>{{ follow_counts['follow'] }}</td>
+                                    <td id="follow-count-follow">{{ follow_counts['follow'] }}</td>
                                 </tr>
                                 <tr>
                                     <td>NoFollow</td>
-                                    <td>{{ follow_counts['nofollow'] }}</td>
+                                    <td id="follow-count-nofollow">{{ follow_counts['nofollow'] }}</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
+                    <script>
+                        function fetchFollowCountsAndUpdate(tag) {
+                            fetch('/get_follow_counts_tag?tag=' + tag)
+                                .then(response => response.json())
+                                .then(data => {
+                                   
+                                    // Mettre à jour les données dans le tableau
+                                    document.getElementById('follow-count-follow').textContent = data.follow;
+                                    document.getElementById('follow-count-nofollow').textContent = data.nofollow;
+                                })
+                                .catch(error => console.error('Erreur lors de la récupération des données follow_counts : ', error));
+                        }
+                    
+                        document.addEventListener('DOMContentLoaded', function() {
+                            // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                            document.getElementById('site-selector-options').addEventListener('change', function() {
+                                var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+                                fetchFollowCountsAndUpdate(selectedTag); // Mettre à jour les données du tableau en fonction du tag sélectionné
+                            });
+                    
+                            // Appel initial pour afficher les données par défaut
+                            var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+                            if (defaultTagOption) {
+                                var selectedTag = defaultTagOption.value;
+                                fetchFollowCountsAndUpdate(selectedTag);
+                            } else {
+                                console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
+                            }
+                        });
+                    </script>
+
                 </div>
 
 
@@ -872,35 +1096,64 @@
                             <canvas id="followNoFollowChart"></canvas>
                         </div>
                         <script>
-            function generateRandomColors(numColors) {
-            var colors = [];
-            for (var i = 0; i < numColors; i++) {
-                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-                colors.push(randomColor);
-            }
-            return colors;
-        }
-                            var ctx = document.getElementById('followNoFollowChart').getContext('2d');
-                            //console.log({{ follow_counts['follow'] }});
-                            //console.log({{ follow_counts['nofollow'] }});
-                            var followNoFollowChart = new Chart(ctx, {
-                                type: 'bar',
-                                data: {
-                                    labels: ['Follow', 'NoFollow'],
-                                    datasets: [{
-                                        label: 'Nombre de Liens',
-                                        data: [{{ follow_counts['follow'] }}, {{ follow_counts['nofollow'] }}],
-                                        backgroundColor:generateRandomColors(2),
-                                        borderColor:generateRandomColors(2),
-                                        borderWidth: 1
-                                    }]
-                                },
-                                options: {
-                                    scales: {
-                                        y: {
-                                            beginAtZero: true
-                                        }
+                            document.addEventListener('DOMContentLoaded', function() {
+                                function generateRandomColors(numColors) {
+                                    var colors = [];
+                                    for (var i = 0; i < numColors; i++) {
+                                        var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
+                                        colors.push(randomColor);
                                     }
+                                    return colors;
+                                }
+                    
+                                function fetchFollowCountsAndUpdate(tag) {
+                                        fetch('/get_follow_counts_tag?tag=' + tag)
+                                            .then(response => response.json())
+                                            .then(data => {
+                                                var ctx = document.getElementById('followNoFollowChart').getContext('2d');
+                                                
+                                                // Détruire le graphique existant s'il y en a un
+                                                if (window.followNoFollowChart instanceof Chart) {
+                                                    window.followNoFollowChart.destroy();
+                                                }
+
+                                                window.followNoFollowChart = new Chart(ctx, {
+                                                    type: 'bar',
+                                                    data: {
+                                                        labels: ['Follow', 'NoFollow'],
+                                                        datasets: [{
+                                                            label: 'Nombre de Liens',
+                                                            data: [data.follow, data.nofollow],
+                                                            backgroundColor: generateRandomColors(2),
+                                                            borderColor: generateRandomColors(2),
+                                                            borderWidth: 1
+                                                        }]
+                                                    },
+                                                    options: {
+                                                        scales: {
+                                                            y: {
+                                                                beginAtZero: true
+                                                            }
+                                                        }
+                                                    }
+                                                });
+                                            })
+                                            .catch(error => console.error('Erreur lors de la récupération des données follow_counts : ', error));
+                                    }
+                    
+                                // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                                document.getElementById('site-selector-options').addEventListener('change', function() {
+                                    var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+                                    fetchFollowCountsAndUpdate(selectedTag); // Mettre à jour les données du graphique en fonction du tag sélectionné
+                                });
+                    
+                                // Appel initial pour afficher les données par défaut
+                                var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+                                if (defaultTagOption) {
+                                    var selectedTag = defaultTagOption.value;
+                                    fetchFollowCountsAndUpdate(selectedTag);
+                                } else {
+                                    console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
                                 }
                             });
                         </script>
@@ -910,7 +1163,7 @@
 
 
             
-<!-- ********************************************************MES DIAGRAMMES*******************************************************************************************-->     
+  <!-- ********************************************************MES DIAGRAMMES*******************************************************************************************-->     
             <div class="col-lg-6 col-12 mb-4">
                 <!-- Graphique de Répartition des URLs Source -->
                 <div id="source-url-pie-chart-container" class="chart-container">
@@ -918,30 +1171,64 @@
                     <canvas id="sourceUrlPieChart" width="300" height="300"></canvas>
                     <!-- Script pour le graphique en camembert -->
                     <script>
-            function generateRandomColors(numColors) {
-            var colors = [];
-            for (var i = 0; i < numColors; i++) {
-                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-                colors.push(randomColor);
-            }
-            return colors;
-        }
-                        var sourceUrlLabels = ['Présentes', 'Absentes'];
-                        var sourceUrlCounts = [{{ source_url_counts['Lien présent'] }}, {{ source_url_counts['Lien absent'] }}];
-            
-                        var ctxSourceUrl = document.getElementById('sourceUrlPieChart').getContext('2d');
-                        var sourceUrlPieChart = new Chart(ctxSourceUrl, {
-                            type: 'pie',
-                            data: {
-                                labels: sourceUrlLabels,
-                                datasets: [{
-                                    data: sourceUrlCounts,
-                                    backgroundColor: generateRandomColors(2)
-                                }]
-                            },
-                            options: {
-                                responsive: true,
-                                maintainAspectRatio: true,
+                        function generateRandomColors(numColors) {
+                            var colors = [];
+                            for (var i = 0; i < numColors; i++) {
+                                var randomColor = '#' + Math.floor(Math.random() * 16777215).toString(16);
+                                colors.push(randomColor);
+                            }
+                            return colors;
+                        }
+                    
+                        function fetchSourceUrlCountsAndUpdate(tag) {
+                        fetch('/get_source_url_counts_tag?tag=' + tag)
+                            .then(response => response.json())
+                            .then(data => {
+                                var sourceUrlLabels = ['Présentes', 'Absentes'];
+                                var sourceUrlCounts = [data['Lien présent'], data['Lien absent']];
+
+                                // Récupérer l'objet Chart existant s'il existe
+                                var existingChart = window.sourceUrlPieChart;
+
+                                // Si un graphique existant est trouvé et qu'il a la méthode destroy, le détruire
+                                if (existingChart && typeof existingChart.destroy === 'function') {
+                                    existingChart.destroy();
+                                }
+
+                                var ctxSourceUrl = document.getElementById('sourceUrlPieChart').getContext('2d');
+                                window.sourceUrlPieChart = new Chart(ctxSourceUrl, {
+                                    type: 'pie',
+                                    data: {
+                                        labels: sourceUrlLabels,
+                                        datasets: [{
+                                            data: sourceUrlCounts,
+                                            backgroundColor: generateRandomColors(2)
+                                        }]
+                                    },
+                                    options: {
+                                        responsive: true,
+                                        maintainAspectRatio: true,
+                                    }
+                                });
+                            })
+                            .catch(error => console.error('Erreur lors de la récupération des données source_url_counts : ', error));
+                    }
+                    
+                        // Appel initial pour afficher les données par défaut
+                        document.addEventListener('DOMContentLoaded', function () {
+                            // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                            document.getElementById('site-selector-options').addEventListener('change', function () {
+                                var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+                                fetchSourceUrlCountsAndUpdate(selectedTag); // Mettre à jour les données du graphique en fonction du tag sélectionné
+                            });
+                    
+                            // Appel initial pour afficher les données par défaut
+                            var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+                            if (defaultTagOption) {
+                                var selectedTag = defaultTagOption.value;
+                                fetchSourceUrlCountsAndUpdate(selectedTag);
+                            } else {
+                                console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
                             }
                         });
                     </script>
@@ -955,144 +1242,193 @@
                          <canvas id="googleIndexChart"></canvas>
                  </div>
             </div>
-
             <script>
+                function generateRandomColors(numColors) {
+                    var colors = [];
+                    for (var i = 0; i < numColors; i++) {
+                        var randomColor = '#' + Math.floor(Math.random() * 16777215).toString(16);
+                        colors.push(randomColor);
+                    }
+                    return colors;
+                }
+            
+                function fetchGoogleIndexDataAndUpdate(tag) {
+                        fetch('/get_google_index_data_tag?tag=' + tag)
+                            .then(response => response.json())
+                            .then(data => {
+                                var ctx = document.getElementById('googleIndexChart').getContext('2d');
+                                var existingChart = window.googleIndexChart;
 
-            function generateRandomColors(numColors) {
-            var colors = [];
-            for (var i = 0; i < numColors; i++) {
-                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-                colors.push(randomColor);
-            }
-            return colors;
-        }
-                document.addEventListener('DOMContentLoaded', function () {
-                    var ctx = document.getElementById('googleIndexChart').getContext('2d');
-                    var googleIndexChart = new Chart(ctx, {
-                        type: 'bar',
-                        data: {
-                            labels: {{ google_index_data|map(attribute='anchor_text')|list|tojson }},
-                            datasets: [{
-                                label: 'Indexé',
-                                data: {{ google_index_data|map(attribute='count_indexed')|list|tojson }},
-                                backgroundColor: generateRandomColors(1),
-                                borderColor: generateRandomColors(1),
-                                borderWidth: 1
-                            }, {
-                                label: 'Non indexé',
-                                data: {{ google_index_data|map(attribute='count_not_indexed')|list|tojson }},
-                                backgroundColor: generateRandomColors(1),
-                                borderColor: generateRandomColors(1),
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            scales: {
-                                x: {
-                                    stacked: true
-                                },
-                                y: {
-                                    stacked: true
+                                // Si un graphique existant est trouvé et qu'il a la méthode destroy, le détruire
+                                if (existingChart && typeof existingChart.destroy === 'function') {
+                                    existingChart.destroy();
                                 }
-                            }
-                        }
+
+                                window.googleIndexChart = new Chart(ctx, {
+                                    type: 'bar',
+                                    data: {
+                                        labels: data.labels,
+                                        datasets: [{
+                                            label: 'Indexé',
+                                            data: data.indexedCounts,
+                                            backgroundColor: generateRandomColors(data.labels.length),
+                                            borderColor: generateRandomColors(data.labels.length),
+                                            borderWidth: 1
+                                        }, {
+                                            label: 'Non indexé',
+                                            data: data.notIndexedCounts,
+                                            backgroundColor: generateRandomColors(data.labels.length),
+                                            borderColor: generateRandomColors(data.labels.length),
+                                            borderWidth: 1
+                                        }]
+                                    },
+                                    options: {
+                                        scales: {
+                                            x: {
+                                                stacked: true
+                                            },
+                                            y: {
+                                                stacked: true
+                                            }
+                                        }
+                                    }
+                                });
+                            })
+                            .catch(error => console.error('Erreur lors de la récupération des données google_index_data : ', error));
+                    }
+            
+                // Appel initial pour afficher les données par défaut
+                document.addEventListener('DOMContentLoaded', function () {
+                    // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                    document.getElementById('site-selector-options').addEventListener('change', function () {
+                        var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+                        fetchGoogleIndexDataAndUpdate(selectedTag); // Mettre à jour les données du graphique en fonction du tag sélectionné
                     });
+            
+                    // Appel initial pour afficher les données par défaut
+                    var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+                    if (defaultTagOption) {
+                        var selectedTag = defaultTagOption.value;
+                        fetchGoogleIndexDataAndUpdate(selectedTag);
+                    } else {
+                        console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
+                    }
                 });
             </script>
+           
 
 <div class="col-lg-6 col-12 mb-4">
     <div id="scatterPlotChartContainer" class="chart-container">
         <h2>Comparaison Page Value et Page Trust</h2>
         <canvas id="scatterPlotChart" width="400" height="400"></canvas>
         <script>
-function getRandomColor() {
-    var letters = '0123456789ABCDEF';
-    var color = '#';
-    for (var i = 0; i < 6; i++) {
-        color += letters[Math.floor(Math.random() * 16)];
-    }
-    return color;
-}
-
-document.addEventListener('DOMContentLoaded', function () {
-    // Récupérer les données de la vue
-    var pageValueData = {{ page_value_data|tojson }};
-    var pageTrustData = {{ page_trust_data|tojson }};
-
-    var scatterPlotData = {
-        datasets: []
-    };
-
-    // Créer un jeu de données pour chaque URL
-    pageValueData.forEach(function (data) {
-        var randomColor = getRandomColor();
-        var urlDataset = {
-            label: data.url,  // Utilisez l'URL comme libellé
-            data: [{
-                x: data.page_value,
-                y: findPageTrust(data.url, pageTrustData),
-            }],
-            backgroundColor: randomColor,
-            borderColor: randomColor,
-            borderWidth: 1,
-            pointRadius: 8,
-            pointHoverRadius: 10,
-        };
-        scatterPlotData.datasets.push(urlDataset);
-    });
-
-// Configurer le graphique avec le plugin datalabels
-var scatterPlotCtx = document.getElementById('scatterPlotChart').getContext('2d');
-var scatterPlotChart = new Chart(scatterPlotCtx, {
-    type: 'scatter',
-    data: scatterPlotData,
-    options: {
-        scales: {
-            x: {
-                type: 'linear',
-                position: 'bottom',
-                title: {
-                    display: true,
-                    text: 'Page Value',
-                },
-            },
-            y: {
-                type: 'linear',
-                position: 'left',
-                title: {
-                    display: true,
-                    text: 'Page Trust',
-                },
-            },
-        },
-        plugins: {
-            datalabels: false  // Désactivez l'affichage des étiquettes par défaut
-        },
-        onHover: function (event, chartElement) {
-            event.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
-
-            // Afficher l'URL lorsqu'un point est survolé
-            if (chartElement[0]) {
-                var dataset = scatterPlotData.datasets[chartElement[0].datasetIndex];
-                var label = dataset.label;
-                var url = dataset.url;
-
-                // Utilisez ici la logique pour afficher l'URL où vous le souhaitez (alert, tooltip, etc.)
-                console.log("URL:", url);
-            }
-        }
-    },
-});
-    // Fonction pour trouver la Page Trust correspondante
-    function findPageTrust(url, pageTrustData) {
-        var matchingData = pageTrustData.find(function (data) {
-            return data.url === url;
-        });
-
-        return matchingData ? matchingData.page_trust : 0;
-    }
-});
-
+            document.addEventListener('DOMContentLoaded', function () {
+                var scatterPlotCtx = document.getElementById('scatterPlotChart').getContext('2d');
+                var scatterPlotChart;
+        
+                function getRandomColor() {
+                    var letters = '0123456789ABCDEF';
+                    var color = '#';
+                    for (var i = 0; i < 6; i++) {
+                        color += letters[Math.floor(Math.random() * 16)];
+                    }
+                    return color;
+                }
+        
+                function fetchPageComparisonDataAndUpdate(tag) {
+                    fetch('/get_page_comparison_data?tag=' + tag)
+                        .then(response => response.json())
+                        .then(data => {
+                            var scatterPlotData = {
+                                datasets: []
+                            };
+        
+                            data.page_value_data.forEach(function (pageValue) {
+                                var randomColor = getRandomColor();
+                                var urlDataset = {
+                                    label: pageValue.url,
+                                    data: [{
+                                        x: pageValue.page_value,
+                                        y: findPageTrust(pageValue.url, data.page_trust_data),
+                                    }],
+                                    backgroundColor: randomColor,
+                                    borderColor: randomColor,
+                                    borderWidth: 1,
+                                    pointRadius: 8,
+                                    pointHoverRadius: 10,
+                                };
+                                scatterPlotData.datasets.push(urlDataset);
+                            });
+        
+                            if (scatterPlotChart) {
+                                scatterPlotChart.destroy();
+                            }
+        
+                            scatterPlotChart = new Chart(scatterPlotCtx, {
+                                type: 'scatter',
+                                data: scatterPlotData,
+                                options: {
+                                    scales: {
+                                        x: {
+                                            type: 'linear',
+                                            position: 'bottom',
+                                            title: {
+                                                display: true,
+                                                text: 'Page Value',
+                                            },
+                                        },
+                                        y: {
+                                            type: 'linear',
+                                            position: 'left',
+                                            title: {
+                                                display: true,
+                                                text: 'Page Trust',
+                                            },
+                                        },
+                                    },
+                                    plugins: {
+                                        datalabels: false
+                                    },
+                                    onHover: function (event, chartElement) {
+                                        event.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+        
+                                        if (chartElement[0]) {
+                                            var dataset = scatterPlotData.datasets[chartElement[0].datasetIndex];
+                                            var label = dataset.label;
+                                            var url = dataset.url;
+        
+                                            console.log("URL:", url);
+                                        }
+                                    }
+                                },
+                            });
+                        })
+                        .catch(error => console.error('Erreur lors de la récupération des données de comparaison : ', error));
+                }
+        
+                function findPageTrust(url, pageTrustData) {
+                    var matchingData = pageTrustData.find(function (data) {
+                        return data.url === url;
+                    });
+        
+                    return matchingData ? matchingData.page_trust : 0;
+                }
+        
+                // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                document.getElementById('site-selector-options').addEventListener('change', function () {
+                    var selectedTag = this.value;
+                    fetchPageComparisonDataAndUpdate(selectedTag);
+                });
+        
+                // Appel initial pour afficher les données par défaut
+                var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+                if (defaultTagOption) {
+                    var selectedTag = defaultTagOption.value;
+                    fetchPageComparisonDataAndUpdate(selectedTag);
+                } else {
+                    console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
+                }
+            });
         </script>
     </div>
 </div>
@@ -1106,69 +1442,100 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Récupérer les données de la vue
-        var anchorStats = {{ anchor_stats|tojson }};
-
-        // Créer une liste de couleurs pour chaque ancre
-        var colors = generateColors(anchorStats.length);
-
-        // Créer une structure de données pour le graphique
-        var anchorDiversityChartData = {
-            labels: anchorStats.map(data => data.anchor),
-            datasets: [{
-                label: 'Nombre d\'ancres uniques',
-                data: anchorStats.map(data => data.count),
-                backgroundColor: colors,
-                borderColor: colors,
-                borderWidth: 1,
-            }]
-        };
-
-        // Configurer le graphique
-        var anchorDiversityChartCtx = document.getElementById('anchorDiversityChart').getContext('2d');
-        var anchorDiversityChart = new Chart(anchorDiversityChartCtx, {
-            type: 'bar',  // Vous pouvez utiliser 'horizontalBar' si vous préférez un graphique horizontal
-            data: anchorDiversityChartData,
-            options: {
-                scales: {
-                    x: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'Ancres Uniques',
-                        },
-                    },
-                    y: {
-                        title: {
-                            display: true,
-                            text: 'URLs',
-                        },
-                    }
-                }
-            },
+        // Gestionnaire d'événements pour la sélection d'un nouveau tag
+        document.getElementById('site-selector-options').addEventListener('change', function () {
+            var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+            fetchAnchorDiversityDataAndUpdate(selectedTag); // Mettre à jour les données du graphique en fonction du tag sélectionné
         });
-
-        // Fonction pour générer des couleurs de manière aléatoire
-        function generateColors(count) {
-            var colors = [];
-            for (var i = 0; i < count; i++) {
-                colors.push(getRandomColor());
-            }
-            return colors;
-        }
-
-        // Fonction pour générer une couleur aléatoire
-        function getRandomColor() {
-            var letters = '0123456789ABCDEF';
-            var color = '#';
-            for (var i = 0; i < 6; i++) {
-                color += letters[Math.floor(Math.random() * 16)];
-            }
-            return color;
+    
+        // Appel initial pour afficher les données par défaut
+        var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+        if (defaultTagOption) {
+            var selectedTag = defaultTagOption.value;
+            fetchAnchorDiversityDataAndUpdate(selectedTag);
+        } else {
+            console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
         }
     });
-
-</script>
+    
+    // Fonction pour récupérer les données de diversité des ancres et mettre à jour le graphique
+    function fetchAnchorDiversityDataAndUpdate(tag) {
+        fetch('/get_anchor_diversity_data?tag=' + tag)
+            .then(response => response.json())
+            .then(data => {
+                // Créer une liste de couleurs pour chaque ancre
+                var colors = generateColors(data.length);
+    
+                // Récupérer le graphique existant s'il existe déjà
+                var anchorDiversityChart = Chart.getChart("anchorDiversityChart");
+    
+                // Si le graphique existe déjà, mettre à jour ses données
+                if (anchorDiversityChart) {
+                    anchorDiversityChart.data.labels = data.map(data => data.anchor);
+                    anchorDiversityChart.data.datasets[0].data = data.map(data => data.count);
+                    anchorDiversityChart.data.datasets[0].backgroundColor = colors;
+                    anchorDiversityChart.data.datasets[0].borderColor = colors;
+                    anchorDiversityChart.update(); // Mettre à jour le graphique
+                } else {
+                    // Si le graphique n'existe pas, créer un nouveau graphique
+                    var anchorDiversityChartData = {
+                        labels: data.map(data => data.anchor),
+                        datasets: [{
+                            label: 'Nombre d\'ancres uniques',
+                            data: data.map(data => data.count),
+                            backgroundColor: colors,
+                            borderColor: colors,
+                            borderWidth: 1,
+                        }]
+                    };
+    
+                    // Obtenez le contexte du graphique et créez le graphique
+                    var anchorDiversityChartCtx = document.getElementById('anchorDiversityChart').getContext('2d');
+                    var anchorDiversityChart = new Chart(anchorDiversityChartCtx, {
+                        type: 'bar',  
+                        data: anchorDiversityChartData,
+                        options: {
+                            scales: {
+                                x: {
+                                    beginAtZero: true,
+                                    title: {
+                                        display: true,
+                                        text: 'Ancres Uniques',
+                                    },
+                                },
+                                y: {
+                                    title: {
+                                        display: true,
+                                        text: 'URLs',
+                                    },
+                                }
+                            }
+                        },
+                    });
+                }
+            })
+            .catch(error => console.error('Erreur lors de la récupération des données de diversité des ancres : ', error));
+    }
+    
+    // Fonction pour générer des couleurs de manière aléatoire
+    function generateColors(count) {
+        var colors = [];
+        for (var i = 0; i < count; i++) {
+            colors.push(getRandomColor());
+        }
+        return colors;
+    }
+    
+    // Fonction pour générer une couleur aléatoire
+    function getRandomColor() {
+        var letters = '0123456789ABCDEF';
+        var color = '#';
+        for (var i = 0; i < 6; i++) {
+            color += letters[Math.floor(Math.random() * 16)];
+        }
+        return color;
+    }
+    </script>
 
 <div class="col-lg-6 col-12 mb-4">
     <div id="barChartContainer" class="chart-container">
@@ -1177,9 +1544,6 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
             <div class="col-lg-4 col-12 mb-4">
                 <h2>Ancre:</h2>
                 <select id="anchorSelector" class="form-select">
-                    {% for anchor in anchor_data %}
-                        <option value="{{ anchor.anchor }}">{{ anchor.anchor }}</option>
-                    {% endfor %}
                 </select>
             </div>
             <div class="col-lg-4 col-12 mb-4">
@@ -1202,131 +1566,172 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
     </div>
 </div>
 
-            <script>
-            
-            document.addEventListener('DOMContentLoaded', function () {
-                var anchorSelector = document.getElementById('anchorSelector');
-                var urlSelector = document.getElementById('urlSelector');
-                var categorySelector = document.getElementById('categorySelector');
-                var barChartCtx = document.getElementById('barChart').getContext('2d');
-                var barChart;
+    <script>
 
-                // Créer une option vide pour anchorSelector
-                var emptyAnchorOption = document.createElement('option');
-                emptyAnchorOption.value = '';
-                emptyAnchorOption.textContent = 'Sélectionner une ancre';
 
-                // Insérer l'option vide au début de la liste des options
-                anchorSelector.insertBefore(emptyAnchorOption, anchorSelector.firstChild);
+     document.addEventListener('DOMContentLoaded', function () {
+        var anchorSelector = document.getElementById('anchorSelector');
+        var tagSelector = document.getElementById('site-selector-options');
+        var urlSelector = document.getElementById('urlSelector');
+        var categorySelector = document.getElementById('categorySelector');
+        var barChartCtx = document.getElementById('barChart').getContext('2d');
+        var barChart;
 
-                // Créer une option vide pour urlSelector
-                var emptyUrlOption = document.createElement('option');
-                emptyUrlOption.value = '';
-                emptyUrlOption.textContent = 'Sélectionner une URL';
+        function updateAnchors(tag) {
+            fetch('/get_anchor_data_tag?tag=' + tag)
+                .then(response => response.json())
+                .then(data => {
+                    anchorSelector.innerHTML = '';
+                    data.forEach(function (entry) {
+                        let option = document.createElement('option');
+                        option.value = entry.anchor;
+                        option.textContent = entry.anchor;
+                        anchorSelector.appendChild(option);
+                    });
 
-                // Insérer l'option vide au début de la liste des options
-                urlSelector.insertBefore(emptyUrlOption, urlSelector.firstChild);
-
-                // Écouteur d'événements pour la sélection d'ancre
-                anchorSelector.addEventListener('change', function () {
-                    var selectedAnchor = anchorSelector.value;
-
-                    // Effectuer une requête pour obtenir les URLs en fonction de l'ancre sélectionnée
-                    fetch('/get_urls?anchor_text=' + selectedAnchor)
-                        .then(response => response.json())
-                        .then(data => {
-                            // Effacer les options actuelles
-                            urlSelector.innerHTML = '';
-
-                            // Ajouter de nouvelles options basées sur les données renvoyées
-                            data.forEach(function (url) {
-                                let option = document.createElement('option');
-                                option.value = url;
-                                option.textContent = url;
-                                urlSelector.appendChild(option);
-                            });
-                        })
-                        .catch(error => {
-                            console.error('Erreur lors de la récupération des URLs', error);
-                        });
-                });
-
-                // Écouteur d'événements pour les changements d'URL ou de catégorie
-                urlSelector.addEventListener('change', updateChart);
-                categorySelector.addEventListener('change', updateChart);
-
-                // Fonction pour mettre à jour le graphique
-                function updateChart() {
-                    var selectedAnchor = anchorSelector.value;
-                    var selectedURL = urlSelector.value;
-                    var selectedCategory = categorySelector.value;
-
-                    // Nettoyer le graphique existant s'il existe
-                    if (barChart) {
-                        barChart.destroy();
+                    // Sélectionner la première ancre par défaut s'il y en a
+                    if (data.length > 0) {
+                        anchorSelector.selectedIndex = 0;
+                        updateChart(); // Appeler la fonction pour mettre à jour le graphique avec l'ancre par défaut
                     }
+                })
+                .catch(error => {
+                    console.error('Erreur lors de la récupération des ancres', error);
+                });
+        }
 
-                    // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et à la catégorie sélectionnée
-                    fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
-                        .then(response => response.json())
-                        .then(data => {
-                            // Traiter les données et mettre à jour le graphique
-                            var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
-                            var pairs = data.last_checked.map((date, index) => {
-                                return {
-                                    date: new Date(date),
-                                    value: data[selectedCategory][index]
-                                };
-                            });
+        // Écouteur d'événements pour le changement de tag
+        tagSelector.addEventListener('change', function () {
+            var selectedTag = tagSelector.value;
+            updateAnchors(selectedTag); // Mettre à jour les ancres en fonction du tag sélectionné
+        });
 
-                            var monthlyValues = {};
-                            pairs.forEach(pair => {
-                                var month = pair.date.getMonth();
-                                if (!(month in monthlyValues) || pair.date > monthlyValues[month].date) {
-                                    monthlyValues[month] = pair;
-                                }
-                            });
+        // Appel initial pour mettre à jour les ancres avec le tag par défaut
+        var defaultTagOption = document.querySelector('#site-selector-options option:not([value=""])');
+        if (defaultTagOption) {
+            var selectedTag = defaultTagOption.value;
+            updateAnchors(selectedTag);
+        } else {
+            console.error('Aucune option de tag trouvée après "Sélectionnez une catégorie".');
+        }
 
-                            var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
-                            var dates = sortedMonths.map(month => monthNames[month]);
-                            var values = sortedMonths.map(month => monthlyValues[month].value);
 
-                            // Créer un nouveau graphique à ligne pour afficher les nouvelles données
-                            barChart = new Chart(barChartCtx, {
-                                type: 'line',
-                                data: {
-                                    labels: dates,
-                                    datasets: [{
-                                        label: selectedCategory,
-                                        data: values,
-                                        borderColor: '#007bff', // couleur bleue
-                                        fill: false
-                                    }]
-                                },
-                                options: {
-                                    scales: {
-                                        y: {
-                                            beginAtZero: true,
-                                            title: {
-                                                display: true,
-                                                text: selectedCategory
-                                            }
-                                        },
-                                        x: {
-                                            title: {
-                                                display: true,
-                                                text: 'Mois de vérification'
-                                            }
+            // Créer une option vide pour anchorSelector
+            var emptyAnchorOption = document.createElement('option');
+            emptyAnchorOption.value = '';
+            emptyAnchorOption.textContent = 'Sélectionner une ancre';
+
+            // Insérer l'option vide au début de la liste des options
+            anchorSelector.insertBefore(emptyAnchorOption, anchorSelector.firstChild);
+
+            // Créer une option vide pour urlSelector
+            var emptyUrlOption = document.createElement('option');
+            emptyUrlOption.value = '';
+            emptyUrlOption.textContent = 'Sélectionner une URL';
+
+            // Insérer l'option vide au début de la liste des options
+            urlSelector.insertBefore(emptyUrlOption, urlSelector.firstChild);
+
+            // Écouteur d'événements pour la sélection d'ancre
+            anchorSelector.addEventListener('change', function () {
+                var selectedAnchor = anchorSelector.value;
+
+                // Effectuer une requête pour obtenir les URLs en fonction de l'ancre sélectionnée
+                fetch('/get_urls?anchor_text=' + selectedAnchor)
+                    .then(response => response.json())
+                    .then(data => {
+                        // Effacer les options actuelles
+                        urlSelector.innerHTML = '';
+
+                        // Ajouter de nouvelles options basées sur les données renvoyées
+                        data.forEach(function (url) {
+                            let option = document.createElement('option');
+                            option.value = url;
+                            option.textContent = url;
+                            urlSelector.appendChild(option);
+                        });
+                    })
+                    .catch(error => {
+                        console.error('Erreur lors de la récupération des URLs', error);
+                    });
+            });
+
+            // Écouteur d'événements pour les changements d'URL ou de catégorie
+            urlSelector.addEventListener('change', updateChart);
+            categorySelector.addEventListener('change', updateChart);
+
+            // Fonction pour mettre à jour le graphique
+            function updateChart() {
+                var selectedAnchor = anchorSelector.value;
+                var selectedURL = urlSelector.value;
+                var selectedCategory = categorySelector.value;
+
+                // Nettoyer le graphique existant s'il existe
+                if (barChart) {
+                    barChart.destroy();
+                }
+
+                // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et à la catégorie sélectionnée
+                fetch('/get_values?anchor_text=' + selectedAnchor + '&url=' + selectedURL)
+                    .then(response => response.json())
+                    .then(data => {
+                        // Traiter les données et mettre à jour le graphique
+                        var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
+                        var pairs = data.last_checked.map((date, index) => {
+                            return {
+                                date: new Date(date),
+                                value: data[selectedCategory][index]
+                            };
+                        });
+
+                        var monthlyValues = {};
+                        pairs.forEach(pair => {
+                            var month = pair.date.getMonth();
+                            if (!(month in monthlyValues) || pair.date > monthlyValues[month].date) {
+                                monthlyValues[month] = pair;
+                            }
+                        });
+
+                        var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
+                        var dates = sortedMonths.map(month => monthNames[month]);
+                        var values = sortedMonths.map(month => monthlyValues[month].value);
+
+                        // Créer un nouveau graphique à ligne pour afficher les nouvelles données
+                        barChart = new Chart(barChartCtx, {
+                            type: 'line',
+                            data: {
+                                labels: dates,
+                                datasets: [{
+                                    label: selectedCategory,
+                                    data: values,
+                                    borderColor: '#007bff', // couleur bleue
+                                    fill: false
+                                }]
+                            },
+                            options: {
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        title: {
+                                            display: true,
+                                            text: selectedCategory
+                                        }
+                                    },
+                                    x: {
+                                        title: {
+                                            display: true,
+                                            text: 'Mois de vérification'
                                         }
                                     }
                                 }
-                            });
-                        })
-                        .catch(error => {
-                            console.error('Erreur lors de la récupération des valeurs', error);
+                            }
                         });
-                }
-            });
+                    })
+                    .catch(error => {
+                        console.error('Erreur lors de la récupération des valeurs', error);
+                    });
+            }
+});
             </script>
 
             </div>
@@ -1336,69 +1741,181 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
 
    <!-- Ajoutez le conteneur de texte pour la répartition par site -->
     <div id="repartitionParSiteGraphs" style="display: none;">
+
+       
         <div>
             <H4 style="margin-left: 630px; margin-top: 80px; margin-bottom: 120px; font-size: 36px;">La répartition des graphs pas Site</H4>
          </div>
+
+
+         <div id="selector-container" style=" margin-top: -50px; margin-left: 200px;">
+            <label for="site-selector" style="font-size: 25px;">Choisissez un site :</label>
+            <select id="site-selector-options1">
+                    {% for tag in tag_data %}
+                        <option value="{{ tag.tag }}">{{ tag.tag }}</option>
+                    {% endfor %}
+                
+            </select>
+        </div>
+    
+
         <div class="container">
             <!-- Première ligne : Tableau à gauche, Graphique à droite -->
             <div class="row mb-4">
                 <div class="col-lg-6 col-12 mb-4">
                     <!-- Tableau des Ancres -->
-                   <!-- Tableau des Tags -->
-                   <div class="table-container">
-                    <h2>Tableau des Tags</h2>
-                    <table>
-                        <tr>
-                            <th>Tag</th>
-                            <th>Nombre</th>
-                            <th>Pourcentage</th>
-                        </tr>
-                        {% for tag in tag_stats %}
-                        <tr>
-                            <td>{{ tag['tag'] }}</td>
-                            <td>{{ tag['count'] }}</td>
-                            <td>{{ tag['percentage']|round(2) }}%</td>
-                        </tr>
-                        {% endfor %}
-                    </table>
+                    <div class="table-container" id="tag-table-container">
+                        <h2>Tableau des Domaines</h2>
+                        <table id="anchor-table">
+                            <thead>
+                                <tr>
+                                    <th>Domaine</th>
+                                    <th>Nombre</th>
+                                    <th>Pourcentage</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Les données d'ancres seront ajoutées ici dynamiquement -->
+                            </tbody>
+                        </table>
+                        <div>
+                            <button id="prev-btn"class="custom-button">Précédent</button>
+                            <button id="next-btn" class="custom-button">Suivant</button>
+                        </div>
+                    </div>
                 </div>
-                </div>
-                
+            
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+    var siteSelector = document.getElementById('site-selector-options1');
+    var anchorTableBody = document.querySelector('#anchor-table tbody');
+    var currentPage = 1;
+    var perPage = 10;
+    var selectedTag = '';
 
+    function fetchData(page, tag) {
+        // Effectuer une requête au backend pour récupérer les données d'ancres paginées du tag sélectionné
+        fetch(`/get_domaine_tag?tag=${tag}&offset=${(page - 1) * perPage}&limit=${perPage}`)
+            .then(response => response.json())
+            .then(data => {
+                // Effacer le contenu actuel du tableau
+                anchorTableBody.innerHTML = '';
+
+                // Ajouter les nouvelles données paginées dans le tableau
+                data.forEach(anchor => {
+                    var row = `<tr>
+                        <td>${anchor.domain}</td>
+                        <td>${anchor.count}</td>
+                        <td>${anchor.percentage}</td>
+                    </tr>`;
+                    anchorTableBody.innerHTML += row;
+                });
+            })
+            .catch(error => {
+                console.error('Erreur lors de la récupération des données d\'ancres', error);
+            });
+    }
+
+    // Charger les données de la première page au chargement initial
+    siteSelector.addEventListener('change', function () {
+        currentPage = 1;
+        selectedTag = siteSelector.value;
+        fetchData(currentPage, selectedTag);
+    });
+
+    // Sélectionner le tag par défaut et charger les données de la première page
+    selectedTag = siteSelector.value;
+    fetchData(currentPage, selectedTag);
+
+    // Écouteur d'événements pour le changement de page
+    document.getElementById('next-btn').addEventListener('click', function () {
+        currentPage++;
+        fetchData(currentPage, selectedTag);
+    });
+
+    document.getElementById('prev-btn').addEventListener('click', function () {
+        if (currentPage > 1) {
+            currentPage--;
+            fetchData(currentPage, selectedTag);
+        }
+    });
+});
+            </script>             
 
                 <div class="col-lg-6 col-12 mb-4">
                     <!-- Graphique des Sites -->
                     <div id="site-chart-container" class="chart-container">
-                        <h2>Répartition des Backlinks par Site</h2>
+                        <h2>Répartition des Backlinks par Domaine</h2>
                         <canvas id="sitePieChart" width="200" height="200"></canvas>
                         <!-- Script pour le graphique en camembert -->
                         <script>
-                            var siteLabels = {{ site_stats|map(attribute='site')|list|tojson }};
-                            var siteCounts = {{ site_stats|map(attribute='count')|list|tojson }};
-
-                            // Fonction pour générer des couleurs aléatoires
-                            function generateRandomColors(numColors) {
-                                var colors = [];
-                                for (var i = 0; i < numColors; i++) {
-                                    var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-                                    colors.push(randomColor);
+                            document.addEventListener('DOMContentLoaded', function () {
+                                var siteSelector = document.getElementById('site-selector-options1');
+                
+                                // Écouteur d'événements pour le changement de sélection du site
+                                siteSelector.addEventListener('change', function () {
+                                    var selectedTag = siteSelector.value;
+                
+                                    // Effectuer une requête au backend pour récupérer les domain_stats du tag sélectionné
+                                    fetch('/get_domaine_tag_backlinks?tag=' + selectedTag)
+                                        .then(response => response.json())
+                                        .then(domainStats => {
+                                            // Mettre à jour le graphique avec les nouvelles données
+                                            updateSitePieChart(domainStats);
+                                        })
+                                        .catch(error => {
+                                            console.error('Erreur lors de la récupération des données de domaine', error);
+                                        });
+                                });
+                
+                                // Sélectionnez la première option après "Sélectionnez un site" par défaut
+                                var defaultTag = siteSelector.firstElementChild.value;
+                                fetch('/get_domaine_tag_backlinks?tag=' + defaultTag)
+                                    .then(response => response.json())
+                                    .then(domainStats => {
+                                        // Mettre à jour le graphique avec les données du premier tag par défaut
+                                        updateSitePieChart(domainStats);
+                                    })
+                                    .catch(error => {
+                                        console.error('Erreur lors de la récupération des données de domaine', error);
+                                    });
+                
+                                function updateSitePieChart(domainStats) {
+                                    var siteLabels = domainStats.map(item => item.domain);
+                                    var siteCounts = domainStats.map(item => item.count);
+                
+                                    var ctx = document.getElementById('sitePieChart').getContext('2d');
+                
+                                    // Si une instance de graphique existe déjà, détruisez-la
+                                    if (window.sitePieChart instanceof Chart && typeof window.sitePieChart.destroy === 'function') {
+                                        window.sitePieChart.destroy();
+                                    }
+                
+                                    // Créez une nouvelle instance de Chart.js
+                                    window.sitePieChart = new Chart(ctx, {
+                                        type: 'pie',
+                                        data: {
+                                            labels: siteLabels,
+                                            datasets: [{
+                                                data: siteCounts,
+                                                backgroundColor: generateRandomColors(siteLabels.length)
+                                            }]
+                                        },
+                                        options: {
+                                            responsive: true,
+                                            maintainAspectRatio: true
+                                        }
+                                    });
                                 }
-                                return colors;
-                            }
-
-                            var ctx = document.getElementById('sitePieChart').getContext('2d');
-                            var sitePieChart = new Chart(ctx, {
-                                type: 'pie',
-                                data: {
-                                    labels: siteLabels,
-                                    datasets: [{
-                                        data: siteCounts,
-                                        backgroundColor: generateRandomColors(siteLabels.length)
-                                    }]
-                                },
-                                options: {
-                                    responsive: true,
-                                    maintainAspectRatio: true
+                
+                                // Fonction pour générer des couleurs aléatoires
+                                function generateRandomColors(numColors) {
+                                    var colors = [];
+                                    for (var i = 0; i < numColors; i++) {
+                                        var randomColor = '#' + Math.floor(Math.random() * 16777215).toString(16);
+                                        colors.push(randomColor);
+                                    }
+                                    return colors;
                                 }
                             });
                         </script>
@@ -1410,148 +1927,306 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
                 <div class="col-lg-6 col-12 mb-4">
                     <!-- Graphique des Statuts HTTP -->
                     <div id="http-status-chart-containecr" class="chart-container">
-                        <h2>Statut HTTP des Backlinks</h2>
+                        <h2>Statut HTTP des Backlinks par domaines</h2>
                         <canvas id="httpStatusChart1"></canvas>
                     </div>
                 </div>
+           
                 <script>
-            function generateRandomColors(numColors) {
-            var colors = [];
-            for (var i = 0; i < numColors; i++) {
-                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-                colors.push(randomColor);
-            }
-            return colors;
-          }
-                    var ctx = document.getElementById('httpStatusChart1').getContext('2d');
-                    var httpStatusChart1 = new Chart(ctx, {
-                        type: 'bar',
-                        data: {
-                            labels: ['200', '3XX', '4XX', '5XX'],
-                            datasets: [{
-                                label: 'Nombre de Pages',
-                                data: [{{ status_counts['200'] }}, {{ status_counts['3XX'] }}, {{ status_counts['4XX'] }}, {{ status_counts['5XX'] }}],
-                                backgroundColor: generateRandomColors(4),
-                                borderColor: generateRandomColors(4),
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            scales: {
-                                y: {
-                                    beginAtZero: true
-                                }
+                    // Fonction pour mettre à jour le graphique des statuts HTTP
+                    function updateHttpStatusChart1(data) {
+                        var ctx = document.getElementById('httpStatusChart1').getContext('2d');
+                
+                        // Vérifier si une instance de graphique existe déjà
+                        if (window.httpStatusChart1 instanceof Chart) {
+                            window.httpStatusChart1.destroy(); // Détruire l'instance existante du graphique
+                        }
+                
+                        var datasets = [];
+                
+                        // Couleurs pour les différentes catégories de statuts HTTP
+                        var colors = {
+                            '200': 'rgba(75, 192, 192, 0.2)',
+                            '3XX': 'rgba(255, 206, 86, 0.2)',
+                            '4XX': 'rgba(255, 99, 132, 0.2)',
+                            '5XX': 'rgba(54, 162, 235, 0.2)'
+                        };
+                
+                        // Parcourir les données de chaque domaine
+                        for (var domain in data) {
+                            if (data.hasOwnProperty(domain)) {
+                                var counts = data[domain];
+                                datasets.push({
+                                    label: domain, // Utiliser le domaine comme étiquette
+                                    data: [counts['200'], counts['3XX'], counts['4XX'], counts['5XX']],
+                                    backgroundColor: [
+                                        colors['200'],
+                                        colors['3XX'],
+                                        colors['4XX'],
+                                        colors['5XX']
+                                    ],
+                                    borderColor: [
+                                        'rgba(75, 192, 192, 1)',
+                                        'rgba(255, 206, 86, 1)',
+                                        'rgba(255, 99, 132, 1)',
+                                        'rgba(54, 162, 235, 1)'
+                                    ],
+                                    borderWidth: 1
+                                });
                             }
+                        }
+                
+// Créer un nouveau graphique de type Cercles concentriques
+// Créer un nouveau graphique de type Cercles concentriques
+window.httpStatusChart1 = new Chart(ctx, {
+    type: 'polarArea', // Changer le type de graphique à polarArea (Cercles concentriques)
+    data: {
+        labels: ['200', '3XX', '4XX', '5XX'],
+        datasets: datasets
+    },
+    options: {
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        },
+        plugins: {
+            legend: {
+                position: 'right' // Positionner la légende à droite du graphique
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        var label = datasets[context.datasetIndex].label || '';
+                        var value = datasets[context.datasetIndex].data[context.dataIndex] || 0;
+                        return label + ': ' + value;
+                    },
+                    title: function(context) {
+                        var domain = datasets[context[0].datasetIndex].label || '';
+                        return domain;
+                    }
+                },
+                position: 'average', // Position moyenne de l'infobulle pour éviter le chevauchement
+                intersect: false // Infobulle ne se superpose pas aux autres éléments
+            }
+        }
+    }
+});
+
+                    }
+                
+                    // Fonction pour récupérer les données des statuts HTTP en fonction du tag sélectionné
+                    function fetchStatusDataAndUpdate1(tag) {
+                        fetch('/get_status_counts_domain_tag?tag=' + tag)
+                            .then(response => response.json())
+                            .then(data => {
+                                updateHttpStatusChart1(data);
+                            })
+                            .catch(error => console.error('Erreur lors de la récupération des données de statut : ', error));
+                    }
+                
+                    document.addEventListener('DOMContentLoaded', function() {
+                        // Gestionnaire d'événements pour la sélection d'un nouveau tag
+                        document.getElementById('site-selector-options1').addEventListener('change', function() {
+                            var selectedTag = this.value; // Récupérer la valeur sélectionnée dans la liste déroulante
+                            fetchStatusDataAndUpdate1(selectedTag); // Mettre à jour les données du graphique en fonction du tag sélectionné
+                        });
+                
+                        // Sélectionner automatiquement le premier tag
+                        var firstTagOption = document.querySelector('#site-selector-options1 option:not([disabled])');
+                        if (firstTagOption) {
+                            firstTagOption.selected = true;
+                            fetchStatusDataAndUpdate1(firstTagOption.value); // Mettre à jour les données du graphique avec le premier tag
                         }
                     });
                 </script>
+       
 
+       <div class="col-lg-6 col-12 mb-4">
+        <!-- Tableau des Statuts HTTP -->
+        <div class="table-container">
+            <h2>Tableau des Statuts HTTP par domaine</h2>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Domaine</th>
+                        <th>Statut HTTP</th>
+                        <th>Nombre de Pages</th>
+                    </tr>
+                </thead>
+                <tbody id="status-table-body">
+                    <!-- Les données seront ajoutées ici dynamiquement -->
+                </tbody>
+            </table>
+            <!-- Pagination -->
+            <div class="pagination">
+                <button id="prev-page-btn" class="custom-button" onclick="getPreviousPage(1)">Précédent</button>
+                <button id="next-page-btn" class="custom-button" onclick="getNextPage(1)">Suivant</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        var selectedTag;
+var currentPage = 1; // Initialiser la page actuelle
 
+// Fonction pour récupérer les données des statuts HTTP en fonction du tag sélectionné et de la page
+function fetchStatusDataAndUpdateTable(tag, page) {
+    
+    fetch('/get_status_counts_domain_table_tag?tag=' + tag + '&page=' + page)
+        .then(response => response.json())
+        .then(data => {
+            updateStatusTable1(data);
+        })
+        .catch(error => console.error('Erreur lors de la récupération des données de statut : ', error));
+}
+
+function updateStatusTable1(data) {
+    var statusTableBody = document.getElementById('status-table-body');
+    statusTableBody.innerHTML = ''; // Effacer le contenu actuel du tableau
+
+    // Parcourir les données de chaque domaine
+    for (var domain in data.data) {
+        if (data.data.hasOwnProperty(domain)) {
+            var counts = data.data[domain];
+            for (var statusCode in counts) {
+                if (counts.hasOwnProperty(statusCode)) {
+                    var count = counts[statusCode];
+                    if (count > 0) { // Ajouter cette condition pour filtrer les valeurs > 0
+                        var row = '<tr><td>' + domain + '</td><td>' + statusCode + '</td><td>' + count + '</td></tr>';
+                        statusTableBody.innerHTML += row;
+                    }
+                }
+            }
+        }
+    }
+
+    // Mettre à jour les boutons de pagination
+    var prevPageBtn = document.getElementById('prev-page-btn');
+    var nextPageBtn = document.getElementById('next-page-btn');
+    
+    // Désactiver le bouton "Précédent" si nous sommes sur la première page
+    prevPageBtn.disabled = data.current_page === 1;
+
+    // Activer ou désactiver le bouton "Suivant" en fonction de la page actuelle et du nombre total de pages
+    nextPageBtn.disabled = data.current_page === data.total_pages;
+
+    // Mettre à jour la valeur de la page actuelle
+    currentPage = data.current_page;
+}
+
+// Fonction pour récupérer la page précédente
+function getPreviousPage() {
+    fetchStatusDataAndUpdateTable(selectedTag, currentPage - 1);
+}
+
+// Fonction pour récupérer la page suivante
+function getNextPage() {
+    fetchStatusDataAndUpdateTable(selectedTag, currentPage + 1);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var selector = document.getElementById('site-selector-options1');
+    selectedTag = selector.value;
+    console.log("Tag initial sélectionné :", selectedTag);
+    selector.addEventListener('change', function() {
+        selectedTag = selector.value;
+        currentPage = 1; // Réinitialiser la page à 1 lors du changement de tag
+        fetchStatusDataAndUpdateTable(selectedTag, currentPage); // Mettre à jour les données du tableau avec le premier tag et la première page
+    });
+    fetchStatusDataAndUpdateTable(selectedTag, currentPage); // Mettre à jour les données du tableau avec le premier tag et la première page
+});
+    </script>
+
+           <!-- Ligne pour le graphique Follow vs NoFollow et son tableau -->
+           <div class="container">
+            <div class="row mb-4">
                 <div class="col-lg-6 col-12 mb-4">
-                    <!-- Tableau des Statuts HTTP -->
+                    <!-- Tableau Follow vs NoFollow -->
                     <div class="table-container">
-                        <h2>Tableau des Statuts HTTP</h2>
+                        <h2>Tableau Follow vs NoFollow par domaine</h2>
                         <table class="table">
                             <thead>
                                 <tr>
-                                    <th>Statut HTTP</th>
-                                    <th>Nombre de Pages</th>
+                                    <th>Domaine</th>
+                                    <th>Type de Lien</th>
+                                    <th>Nombre de Liens</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr>
-                                    <td>200</td>
-                                    <td>{{ status_counts['200'] }}</td>
-                                </tr>
-                                <tr>
-                                    <td>3XX</td>
-                                    <td>{{ status_counts['3XX'] }}</td>
-                                </tr>
-                                <tr>
-                                    <td>4XX</td>
-                                    <td>{{ status_counts['4XX'] }}</td>
-                                </tr>
-                                <tr>
-                                    <td>5XX</td>
-                                    <td>{{ status_counts['5XX'] }}</td>
-                                </tr>
+                            <tbody id="link-status-table-body">
+                                
                             </tbody>
                         </table>
+                         <div class="pagination">
+                    <button id="prev-page-btn" class="custom-button" onclick="getPreviousPage()">Précédent</button>
+                    <button id="next-page-btn" class="custom-button" onclick="getNextPage()">Suivant</button>
+                </div>
                     </div>
-                </div>
-            </div>
-       <!-- Ligne pour le graphique Follow vs NoFollow et son tableau -->
-       <div class="container">
-        <div class="row mb-4">
-            <div class="col-lg-6 col-12 mb-4">
-                <!-- Tableau Follow vs NoFollow -->
-                <div class="table-container">
-                    <h2>Tableau Follow vs NoFollow</h2>
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Type de Lien</th>
-                                <th>Nombre de Liens</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>Follow</td>
-                                <td>{{ follow_counts['follow'] }}</td>
-                            </tr>
-                            <tr>
-                                <td>NoFollow</td>
-                                <td>{{ follow_counts['nofollow'] }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        
 
-            <div class="col-lg-6 col-12 mb-4">
-                <div class="chart-container1" style="max-height: 400px;">
-                <!-- Graphique Follow vs NoFollow -->
-                    <div id="follow-nofollow-chart-container1" class="chart-container1">
-                        <h2>Follow vs NoFollow</h2>
-                        <canvas id="followNoFollowChart1"></canvas>
-                    </div>
                     <script>
-        function generateRandomColors(numColors) {
-        var colors = [];
-        for (var i = 0; i < numColors; i++) {
-            var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-            colors.push(randomColor);
-        }
-        return colors;
-    }
-                        var ctx = document.getElementById('followNoFollowChart1').getContext('2d');
-                        //console.log({{ follow_counts['follow'] }});
-                        //console.log({{ follow_counts['nofollow'] }});
-                        var followNoFollowChart1 = new Chart(ctx, {
-                            type: 'bar',
-                            data: {
-                                labels: ['Follow', 'NoFollow'],
-                                datasets: [{
-                                    label: 'Nombre de Liens',
-                                    data: [{{ follow_counts['follow'] }}, {{ follow_counts['nofollow'] }}],
-                                    backgroundColor:generateRandomColors(2),
-                                    borderColor:generateRandomColors(2),
-                                    borderWidth: 1
-                                }]
-                            },
-                            options: {
-                                scales: {
-                                    y: {
-                                        beginAtZero: true
-                                    }
+                        var selectedTag;
+                        var currentPage = 1; // Initialiser la page actuelle
+                    
+                        // Fonction pour récupérer les données des statuts des liens en fonction du tag sélectionné et de la page
+                        function fetchLinkStatusDataAndUpdateTable(tag, page) {
+                            fetch('/get_link_follow_status_counts_domain_table_tag?tag=' + tag + '&page=' + page)
+                                .then(response => response.json())
+                                .then(data => {
+                                    updateLinkStatusTable(data);
+                                })
+                                .catch(error => console.error('Erreur lors de la récupération des données de statut des liens : ', error));
+                        }
+                    
+                        function updateLinkStatusTable(data) {
+                            var linkStatusTableBody = document.getElementById('link-status-table-body');
+                            linkStatusTableBody.innerHTML = ''; // Effacer le contenu actuel du tableau
+                    
+                            // Parcourir les données de chaque domaine
+                            for (var domain in data.data) {
+                                if (data.data.hasOwnProperty(domain)) {
+                                    var counts = data.data[domain];
+                                    var row = '<tr><td>' + domain + '</td><td>' + counts.follow + '</td><td>' + counts.nofollow + '</td></tr>';
+                                    linkStatusTableBody.innerHTML += row;
                                 }
                             }
+                    
+                            // Mettre à jour les boutons de pagination
+                            var prevPageBtn = document.getElementById('prev-page-btn');
+                            var nextPageBtn = document.getElementById('next-page-btn');
+                            
+                            // Désactiver le bouton "Précédent" si nous sommes sur la première page
+                            prevPageBtn.disabled = data.current_page === 1;
+                    
+                            // Activer ou désactiver le bouton "Suivant" en fonction de la page actuelle et du nombre total de pages
+                            nextPageBtn.disabled = data.current_page === data.total_pages;
+                    
+                            // Mettre à jour la valeur de la page actuelle
+                            currentPage = data.current_page;
+                        }
+                    
+                        // Fonction pour récupérer la page précédente
+                        function getPreviousPage() {
+                            fetchLinkStatusDataAndUpdateTable(selectedTag, currentPage - 1);
+                        }
+                    
+                        // Fonction pour récupérer la page suivante
+                        function getNextPage() {
+                            fetchLinkStatusDataAndUpdateTable(selectedTag, currentPage + 1);
+                        }
+                    
+                        document.addEventListener('DOMContentLoaded', function() {
+                            var selector = document.getElementById('site-selector-options1');
+                            selectedTag = selector.value;
+                            selector.addEventListener('change', function() {
+                                selectedTag = selector.value;
+                                currentPage = 1; // Réinitialiser la page à 1 lors du changement de tag
+                                fetchLinkStatusDataAndUpdateTable(selectedTag, currentPage); // Mettre à jour les données du tableau avec le premier tag et la première page
+                            });
+                            fetchLinkStatusDataAndUpdateTable(selectedTag, currentPage); // Mettre à jour les données du tableau avec le premier tag et la première page
                         });
                     </script>
                 </div>
-            </div>
- 
+
 
             <div class="col-lg-6 col-12 mb-4">
                 <!-- Graphique de Répartition des URLs Source -->
@@ -1559,36 +2234,71 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
                     <h2>Répartition des URLs Source</h2>
                     <canvas id="sourceUrlPieChart1" width="300" height="300"></canvas>
                     <!-- Script pour le graphique en camembert -->
+                 
                     <script>
-            function generateRandomColors(numColors) {
-            var colors = [];
-            for (var i = 0; i < numColors; i++) {
-                var randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-                colors.push(randomColor);
-            }
-            return colors;
-        }
-                        var sourceUrlLabels = ['Présentes', 'Absentes'];
-                        var sourceUrlCounts = [{{ source_url_counts['Lien présent'] }}, {{ source_url_counts['Lien absent'] }}];
-            
-                        var ctxSourceUrl = document.getElementById('sourceUrlPieChart1').getContext('2d');
-                        var sourceUrlPieChart1 = new Chart(ctxSourceUrl, {
-                            type: 'pie',
-                            data: {
-                                labels: sourceUrlLabels,
-                                datasets: [{
-                                    data: sourceUrlCounts,
-                                    backgroundColor: generateRandomColors(2)
-                                }]
-                            },
-                            options: {
-                                responsive: true,
-                                maintainAspectRatio: true,
+                        function generateRandomColors(numColors) {
+                            var colors = [];
+                            for (var i = 0; i < numColors; i++) {
+                                var randomColor = '#' + Math.floor(Math.random() * 16777215).toString(16);
+                                colors.push(randomColor);
+                            }
+                            return colors;
+                        }
+                    
+                        function fetchAndUpdateChart(tag) {
+                            fetch('/get_source_url_counts_tag?tag=' + tag)
+                                .then(response => response.json())
+                                .then(data => {
+                                    var sourceUrlLabels1 = ['Présentes', 'Absentes'];
+                                    var sourceUrlCounts1 = [data['Lien présent'], data['Lien absent']];
+                    
+                                    var ctx = document.getElementById('sourceUrlPieChart1').getContext('2d');
+                                    var existingChart = window.sourceUrlPieChart1;
+                    
+                                    if (existingChart && typeof existingChart.destroy === 'function') {
+                                        existingChart.destroy();
+                                    }
+                    
+                                    window.sourceUrlPieChart1 = new Chart(ctx, {
+                                        type: 'pie',
+                                        data: {
+                                            labels: sourceUrlLabels1,
+                                            datasets: [{
+                                                data: sourceUrlCounts1,
+                                                backgroundColor: generateRandomColors(2)
+                                            }]
+                                        },
+                                        options: {
+                                            responsive: true,
+                                            maintainAspectRatio: true,
+                                        }
+                                    });
+                                })
+                                .catch(error => console.error('Erreur lors de la récupération des données source_url_counts : ', error));
+                        }
+                    
+                        // Appel initial pour afficher les données par défaut
+                        document.addEventListener('DOMContentLoaded', function () {
+                            var selector = document.getElementById('site-selector-options1');
+                            selector.addEventListener('change', function () {
+                                var selectedTag = this.value;
+                                fetchAndUpdateChart(selectedTag);
+                            });
+                    
+                            var defaultTagOption = selector.querySelector('option:not([value=""])');
+                            if (defaultTagOption) {
+                                var selectedTag = defaultTagOption.value;
+                                fetchAndUpdateChart(selectedTag);
+                            } else {
+                                console.error('Aucune option de tag trouvée après "Sélectionnez un site".');
                             }
                         });
                     </script>
+
                 </div>
             </div> 
+
+
       <!-- Graphique de Statut d'Indexation Google par Ancre -->
       <div class="col-lg-6 col-12 mb-4">
         <div id="google-index-chart-container" class="chart-container">
@@ -1597,38 +2307,77 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
         </div>
         <script>
             document.addEventListener('DOMContentLoaded', function () {
-                var ctx = document.getElementById('googleIndexChart1').getContext('2d');
-                var googleIndexChart1 = new Chart(ctx, {
-                    type: 'bar',
-                    data: {
-                        labels: {{ google_index_data_tag|map(attribute='tag')|list|tojson }},
-                        datasets: [{
-                            label: 'Indexé',
-                            data: {{ google_index_data_tag|map(attribute='count_indexed')|list|tojson }},
-                            backgroundColor: generateRandomColors({{ google_index_data_tag|length }}),
-                            borderColor: generateRandomColors({{ google_index_data_tag|length }}),
-                            borderWidth: 1
-                        }, {
-                            label: 'Non indexé',
-                            data: {{ google_index_data_tag|map(attribute='count_not_indexed')|list|tojson }},
-                            backgroundColor: generateRandomColors({{ google_index_data_tag|length }}),
-                            borderColor: generateRandomColors({{ google_index_data_tag|length }}),
-                            borderWidth: 1
-                        }]
-                    },
-                    options: {
-                        scales: {
-                            x: {
-                                stacked: true
-                            },
-                            y: {
-                                stacked: true
-                            }
-                        }
-                    }
+                var selector = document.getElementById('site-selector-options1');
+                selector.addEventListener('change', function () {
+                    var selectedTag = selector.value;
+                    fetchGoogleIndexDataByDomain(selectedTag);
                 });
+    
+                var initialTag = selector.value;
+                fetchGoogleIndexDataByDomain(initialTag);
             });
-            </script>
+    
+    
+            function fetchGoogleIndexDataByDomain(tag) {
+                fetch('/get_google_index_data_by_domain?tag=' + tag)
+                    .then(response => response.json())
+                    .then(data => {
+                        renderGoogleIndexBarChart(data);
+                    })
+                    .catch(error => console.error('Erreur lors de la récupération des données d\'indexation Google : ', error));
+            }
+    
+            function renderGoogleIndexBarChart(data) {
+    
+
+    var domains = Object.keys(data.domains);
+    var indexedCounts = domains.map(domain => data.domains[domain].indexed);
+    var notIndexedCounts = domains.map(domain => data.domains[domain].not_indexed);
+
+    var ctx = document.getElementById('googleIndexChart1').getContext('2d');
+
+    // Destruction du graphique précédent s'il existe
+    if (window.googleIndexBarChart) {
+        window.googleIndexBarChart.destroy();
+    }
+
+    window.googleIndexBarChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: domains,
+            datasets: [{
+                label: 'Indexé',
+                backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                data: indexedCounts
+            }, {
+                label: 'Non indexé',
+                backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                data: notIndexedCounts
+            }]
+        },
+        options: {
+            scales: {
+                x: {
+                    stacked: true,
+                    title: {
+                        display: true,
+                        text: 'Domaine'
+                    }
+                },
+                y: {
+                    stacked: true,
+                    title: {
+                        display: true,
+                        text: 'Nombre d\'indexations'
+                    },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+        </script>
+    
    </div>
 
 
@@ -1643,7 +2392,7 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
             document.addEventListener('DOMContentLoaded', function () {
                 // Récupérer les données de la vue
                 var tagStats = {{ tag_stats1|tojson }};
-                console.log("uuuuuuu",tagStats)
+                
                 // Créer une liste de couleurs pour chaque tag
                 var colors = generateColors(tagStats.length);
 
@@ -1706,121 +2455,102 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
         </script>
 
 
-            <div class="col-lg-6 col-12 mb-4">
-                <div id="barChartContainer1" class="chart-container">
-                    <h2>Graphique temporelle</h2>
-                    <div class="row">
-                        <div class="col-lg-4 col-12 mb-4">
-                            <h2>Site:</h2>
-                            <select id="tagSelector" class="form-select">
-                                {% for tag in tag_data %}
-                                    <option value="{{ tag.tag }}">{{ tag.tag }}</option>
-                                {% endfor %}
-                            </select>
+                <div class="col-lg-6 col-12 mb-4">
+                    <div id="barChartContainer1" class="chart-container">
+                        <h2>Graphique temporelle</h2>
+                        <div class="row">
+                            <div class="col-lg-4 col-12 mb-4">
+                                <h2>Domaines:</h2>
+                                <select id="domainSelector" class="form-select"></select>
+                            </div>
+                            <div class="col-lg-4 col-12 mb-4">
+                                <h2>URL:</h2>
+                                <select id="urlSelector1" class="form-select"></select>
+                            </div>
+                            <div class="col-lg-4 col-12 mb-4">
+                                <h2>Filtre:</h2>
+                                <select id="categorySelector1" class="form-select">
+                                    <option value="value"></option>
+                                    <option value="page_value">Page Value</option>
+                                    <option value="page_trust">Page Trust</option>
+                                    <option value="bas">BAS</option>
+                                    <option value="backlinks">Backlinks</option>
+                                    <option value="outlinks">Outlinks</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="col-lg-4 col-12 mb-4">
-                            <h2>URL:</h2>
-                            <select id="urlSelector1" class="form-select"></select>
-                        </div>
-                        <div class="col-lg-4 col-12 mb-4">
-                            <h2>Filtre:</h2>
-                            <select id="categorySelector1" class="form-select">
-                                <option value="value"></option>
-                                <option value="page_value">Page Value</option>
-                                <option value="page_trust">Page Trust</option>
-                                <option value="bas">BAS</option>
-                                <option value="backlinks">Backlinks</option>
-                                <option value="outlinks">Outlinks</option>
-                            </select>
-                        </div>
+                        <canvas id="barChart1" width="400" height="400"></canvas>
                     </div>
-                    <canvas id="barChart1" width="400" height="400"></canvas>
                 </div>
-            </div>
+                
+               <script>
+              document.addEventListener('DOMContentLoaded', function() {
+                var tagSelector = document.getElementById('site-selector-options1');
+                var urlSelector = document.getElementById('urlSelector1');
+                var categorySelector = document.getElementById('categorySelector1');
+                var barChartCtx = document.getElementById('barChart1').getContext('2d');
+                var barChart;
 
-            <script>
-            
-            document.addEventListener('DOMContentLoaded', function () {
-                var tagSelector = document.getElementById('tagSelector');
-                var urlSelector1 = document.getElementById('urlSelector1');
-                var categorySelector1 = document.getElementById('categorySelector1');
-                var barChart1Ctx = document.getElementById('barChart1').getContext('2d');
-                var barChart1;
+                // Fonction pour récupérer les domaines depuis le backend et mettre à jour le sélecteur
+                function fetchDomainsAndUpdateSelector(tag) {
+                    fetch(`/get_domain?tag=${tag}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            const domainSelector = document.getElementById('domainSelector');
+                            domainSelector.innerHTML = ''; // Effacer les options actuelles
 
-                // Créer une option vide pour TagSelector
-                var emptyAnchorOption = document.createElement('option');
-                emptyAnchorOption.value = '';
-                emptyAnchorOption.textContent = 'Sélectionner un Site';
-
-                // Insérer l'option vide au début de la liste des options
-                tagSelector.insertBefore(emptyAnchorOption, tagSelector.firstChild);
-
-                // Créer une option vide pour urlSelector1
-                var emptyUrlOption = document.createElement('option');
-                emptyUrlOption.value = '';
-                emptyUrlOption.textContent = 'Sélectionner une URL';
-
-                // Insérer l'option vide au début de la liste des options
-                urlSelector1.insertBefore(emptyUrlOption, urlSelector1.firstChild);
-
-                // Écouteur d'événements pour la sélection de tag
-                tagSelector.addEventListener('change', function () {
-                        var selectedTag = tagSelector.value;
-
-                        // Effectuer une requête pour obtenir les URLs en fonction du tag sélectionné
-                        fetch('/get_tag_urls?tag=' + selectedTag)
-                            .then(response => response.json())
-                            .then(data => {
-                                // Effacer les options actuelles
-                                urlSelector1.innerHTML = '';
-                                console.log(data)
-                                // Ajouter de nouvelles options basées sur les données renvoyées
-                                data.forEach(function (url) {
-                                    let option = document.createElement('option');
-                                    option.value = url;
-                                    option.textContent = url;
-                                    urlSelector1.appendChild(option);
-                                });
-                            })
-                            .catch(error => {
-                                console.error('Erreur lors de la récupération des URLs', error);
+                            data.forEach(domain => {
+                                const option = document.createElement('option');
+                                option.value = domain;
+                                option.textContent = domain;
+                                domainSelector.appendChild(option);
                             });
-                    });
-          
-                // Écouteur d'événements pour les changements d'URL ou de catégorie
-                urlSelector1.addEventListener('change', updateChart);
-                categorySelector1.addEventListener('change', updateChart); 
+                        })
+                        .catch(error => console.error('Erreur lors de la récupération des domaines : ', error));
+                }
+
+                // Fonction pour récupérer les URLs du domaine sélectionné
+                function fetchUrlsAndUpdateSelector(domain) {
+                    fetch(`/get_urls_by_domain?domain=${domain}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            const urlSelector = document.getElementById('urlSelector1');
+                            urlSelector.innerHTML = ''; // Effacer les options actuelles
+
+                            data.forEach(url => {
+                                const option = document.createElement('option');
+                                option.value = url;
+                                option.textContent = url;
+                                urlSelector.appendChild(option);
+                            });
+                        })
+                        .catch(error => console.error('Erreur lors de la récupération des URLs : ', error));
+                }
 
                 // Fonction pour mettre à jour le graphique
                 function updateChart() {
                     var selectedTag = tagSelector.value;
-                    var selectedURL1 = urlSelector1.value;
-                    var selectedCategory = categorySelector1.value;
-                    
+                    var selectedURL = urlSelector.value;
+                    var selectedCategory = categorySelector.value;
+
                     // Nettoyer le graphique existant s'il existe
-                    if (barChart1) {
-                        barChart1.destroy();
+                    if (barChart) {
+                        barChart.destroy();
                     }
 
                     // Effectuer une requête pour obtenir les valeurs spécifiques à l'URL sélectionnée et à la catégorie sélectionnée
-                    fetch('/get_values_tags?tags=' + selectedTag + '&url=' + selectedURL1)
+                    fetch(`/get_values_filter_tags?tags=${selectedTag}&url=${selectedURL}`)
                         .then(response => response.json())
                         .then(data => {
-                            console.log("the data ...",data)
                             // Traiter les données et mettre à jour le graphique
                             var monthNames = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
                             var pairs = data.last_checked.map((date, index) => {
-                                console.log('selectedCategory:', selectedCategory);
-                                console.log('data[selectedCategory]:', data[selectedCategory]);
-                                
-                                var value = data[selectedCategory] ? data[selectedCategory][index] : null; // Vérifier si data[selectedCategory] est défini
                                 return {
                                     date: new Date(date),
-                                    value: value // Utiliser la valeur seulement si elle est définie
+                                    value: data[selectedCategory][index]
                                 };
                             });
 
-                            console.log("pair")
                             var monthlyValues = {};
                             pairs.forEach(pair => {
                                 var month = pair.date.getMonth();
@@ -1832,9 +2562,9 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
                             var sortedMonths = Object.keys(monthlyValues).sort((a, b) => a - b);
                             var dates = sortedMonths.map(month => monthNames[month]);
                             var values = sortedMonths.map(month => monthlyValues[month].value);
-                            console.log(data)
+
                             // Créer un nouveau graphique à ligne pour afficher les nouvelles données
-                            barChart1 = new Chart(barChart1Ctx, {
+                            barChart = new Chart(barChartCtx, {
                                 type: 'line',
                                 data: {
                                     labels: dates,
@@ -1868,8 +2598,36 @@ var scatterPlotChart = new Chart(scatterPlotCtx, {
                             console.error('Erreur lors de la récupération des valeurs', error);
                         });
                 }
+
+                // Gestionnaire d'événements pour le changement de tag
+                document.getElementById('site-selector-options1').addEventListener('change', function() {
+                    const selectedTag = this.value; // Récupérer la valeur sélectionnée
+                    fetchDomainsAndUpdateSelector(selectedTag); // Mettre à jour le sélecteur de domaines
+                });
+
+                // Gestionnaire d'événements pour le changement de sélection de domaine
+                document.getElementById('domainSelector').addEventListener('change', function() {
+                    const selectedDomain = this.value; // Récupérer le domaine sélectionné
+                    fetchUrlsAndUpdateSelector(selectedDomain); // Mettre à jour le sélecteur d'URLs
+                });
+
+                // Gestionnaire d'événements pour les changements de catégorie
+                categorySelector.addEventListener('change', function() {
+                    updateChart(); // Appel de la fonction updateChart pour mettre à jour le graphique en fonction de la nouvelle catégorie sélectionnée
+                });
+
+                // Appel initial pour afficher les domaines correspondant à la première option
+                const defaultTagOption = document.querySelector('#site-selector-options1 option:not([value=""])');
+                if (defaultTagOption) {
+                    const selectedTag = defaultTagOption.value;
+                    fetchDomainsAndUpdateSelector(selectedTag);
+                } else {
+                    console.error('Aucune option de tag trouvée après "Sélectionnez une catégorie".');
+                }
             });
-            </script>
+
+               </script>
+                
 
             </div>
             </div>

@@ -19,45 +19,36 @@
             const checkAllSitesButton = document.getElementById('check-all-sites-btn');
             const syncIcon = checkAllSitesButton.querySelector('.fa-sync-alt');
 
-            // Ajouter un écouteur d'événements pour le clic sur le bouton
             checkAllSitesButton.addEventListener('click', function() {
-                // Ajouter la classe 'rotate' pour déclencher l'animation de rotation
                 syncIcon.classList.add('rotate');
 
-                // Simuler une opération asynchrone (par exemple, une requête AJAX)
                 setTimeout(function() {
-                    // Supprimer la classe 'rotate' après un certain délai pour arrêter l'animation
                     syncIcon.classList.remove('rotate');
-                    // Maintenant, vous pouvez déclencher la récupération des nouvelles données
                     refreshData();
-                }, 2000); // Délai de 2 secondes pour simuler une opération asynchrone
+                }, 2000); 
             });
-        // Fonction pour rafraîchir les données une fois que get_latest_sites_data est exécutée
+        
         function refreshData() {
             console.log("ok......")
             fetch('/get_latest_sites_data')
                 .then(response => response.json())
                 .then(data => {
-                    // Appeler une fonction pour mettre à jour le tableau avec les nouvelles données
+                    
                    
                     updateTable(data.sites);
                 })
                 .catch(error => console.error('Erreur lors de la récupération des données :', error));
         }
     
-        // Fonction pour mettre à jour le tableau HTML avec les nouvelles données
+       
         function updateTable(sites) {
-            // Sélectionner toutes les lignes du tableau
             const tableRows = document.querySelectorAll('#table-body tr');
             console.log(sites)
-            // Parcourir les lignes du tableau et mettre à jour les données
-            tableRows.forEach((row, index) => {
-                const site = sites[index]; // Obtenir les données du site correspondant à cette ligne
 
-                // Mettre à jour les cellules de la ligne avec les nouvelles données
-                //console.log("J'affiche donc ", site.url, site.link_to_check, site.last_checked, site.status_code, site.link_status, site.anchor_status, site.link_follow_status, site.google_index_status)
+            tableRows.forEach((row, index) => {
+                const site = sites[index]; 
+
                     console.log("Google indéxation ", site.google_index_status)
-                // Formater la date dans le format souhaité
                 const date = new Date(site.last_checked);
                 const formattedDate = `${('0' + date.getDate()).slice(-2)}-${('0' + (date.getMonth() + 1)).slice(-2)}-${date.getFullYear()} ${('0' + date.getHours()).slice(-2)}:${('0' + date.getMinutes()).slice(-2)}:${('0' + date.getSeconds()).slice(-2)}`;
 
@@ -123,18 +114,14 @@
     
  
     
-        // Script pour envoyer une requête de vérification des sites
         $(document).ready(function() {
             $('#check-all-sites-btn').click(function(e) {
-                e.preventDefault(); // Empêche le rechargement de la page
+                e.preventDefault(); 
                 $.ajax({
-                    url: '/check_all_sites', // L'URL de votre route Flask
+                    url: '/check_all_sites', 
                     type: 'POST',
                     success: function(response) {
-                        // Traitez ici la réponse, par exemple actualiser une partie de votre page
                         console.log('Les sites ont été vérifiés avec succès');
-                        // Vous pouvez mettre à jour votre tableau HTML ici avec la réponse reçue
-                        // Par exemple, si vous avez besoin de rafraîchir les données après la vérification
                         refreshData();
                     },
                     error: function(error) {
@@ -159,25 +146,23 @@
         }
        
         .rotate {
-            /* Définir l'animation nommée "spin" avec une durée de 2 secondes */
             animation: spin 2s linear infinite;
         }
 
         @keyframes spin {
-            /* Définir l'animation de rotation de 0 à 360 degrés */
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
 
         .indexation-present {
-            background-color: #5cb85c; /* Vert pour Follow */
+            background-color: #5cb85c; 
         }
 
         .non-indexe {
-            background-color: #FF6347; /* Une couleur rouge pour signifier non indexé */
-            color: white; /* Texte blanc pour une meilleure lisibilité */
+            background-color: #FF6347; 
+            color: white; 
             padding: 5px 10px;
-            border-radius: 4px; /* Pour les coins arrondis */
+            border-radius: 4px; 
             display: inline-block;
         }
     </style>
@@ -192,11 +177,11 @@
         }
 
         .follow-present {
-            background-color: #5cb85c; /* Vert pour Follow */
+            background-color: #5cb85c; 
         }
 
         .follow-absent {
-            background-color: #d9534f; /* Rouge pour Nofollow */
+            background-color: #d9534f; 
         }
     </style>
     <style>
@@ -221,24 +206,24 @@
     <style>
             /* Classe pour les colonnes larges */
         .wide-column {
-            min-width: 180px; /* Ajustez cette valeur selon vos besoins */
+            min-width: 180px;
         }
 
         /* Classe pour les colonnes moyennes */ 
         .medium-column {
-            min-width: 150px; /* Ajustez cette valeur selon vos besoins */
+            min-width: 150px; 
         }
 
         /* Classe pour les colonnes étroites */
         .narrow-column {
-            min-width: 150px; /* Ajustez cette valeur selon vos besoins */
+            min-width: 150px; 
         }
     </style>
     <style>
             .custom-badge {
                 display: inline-block;
-                padding: .7em .8em; /* Augmentez le padding pour un badge plus gros */
-                font-size: 100%; /* Ajustez la taille de la police selon vos besoins */
+                padding: .7em .8em; 
+                font-size: 100%; 
                 font-weight: 700;
                 line-height: 1;
                 text-align: center;
@@ -276,29 +261,28 @@
     <style>
     .table-button {
         width: 150px;
-         /* ou toute autre taille */
     }
     </style>
     <style>
         
 
         .table thead th a {
-            color: white; /* Couleur des liens */
-            text-decoration: none; /* Pas de soulignement */
-            transition: color 0.3s; /* Transition pour le survol */
+            color: white; 
+            text-decoration: none;
+            transition: color 0.3s; 
         }
 
         .table thead th a:hover {
-            color: #ccc; /* Couleur au survol */
+            color: #ccc; 
         }
 
         /* Icônes de tri (exemple avec FontAwesome) */
-        .table thead th .fa-sort { /* Icône par défaut */
+        .table thead th .fa-sort { 
             color: #ddd;
         }
 
         .table thead th .fa-sort-up, /* Icône tri ascendant */
-        .table thead th .fa-sort-down { /* Icône tri descendant */
+        .table thead th .fa-sort-down { 
             color: white;
         }
     </style>
@@ -366,27 +350,27 @@
             padding: 5px 10px;
             border-radius: 5px;
             text-align: center;
-            min-width: 80px; /* Ajustez selon vos besoins */
+            min-width: 80px; 
         }
 
         /* Style spécifique pour les états */
         .link-present, .anchor-present {
-            background-color: #5cb85c; /* Vert */
+            background-color: #5cb85c; 
             color: white;
             padding: 5px 10px;
             color: white;
-            background-color: #d9534f; /* Rouge */
+            background-color: #d9534f;
             border: none;
             border-radius: 5px;
             cursor: pointer;
         }
 
         .link-absent, .anchor-absent {
-            background-color: #f0ad4e; /* Orange */
+            background-color: #f0ad4e; 
             color: white;
             padding: 5px 10px;
             color: white;
-            background-color: #d9534f; /* Rouge */
+            background-color: #d9534f; 
             border: none;
             border-radius: 5px;
             cursor: pointer;
@@ -406,28 +390,28 @@
 
         /* Style de l'en-tête du tableau */
         th {
-            background-color: #4E5D6C; /* Couleur de fond de l'en-tête */
-            color: white; /* Couleur du texte de l'en-tête */
-            text-align: left; /* Alignement du texte */
-            padding: 12px 15px; /* Espacement interne */
-            font-size: 16px; /* Taille de la police */
-            border-bottom: 2px solid #dee2e6; /* Bordure en bas de l'en-tête */
+            background-color: #4E5D6C; 
+            color: white; 
+            text-align: left; 
+            padding: 12px 15px; 
+            font-size: 16px; 
+            border-bottom: 2px solid #dee2e6; 
         }
 
         /* Style des cellules du tableau */
         td {
-            padding: 10px 15px; /* Espacement interne */
-            border-bottom: 1px solid #dee2e6; /* Bordure en bas de chaque cellule */
+            padding: 10px 15px; 
+            border-bottom: 1px solid #dee2e6; 
         }
 
         /* Style des liens dans l'en-tête pour le tri */
         th a {
-            color: white; /* Couleur des liens */
-            text-decoration: none; /* Pas de soulignement */
+            color: white; 
+            text-decoration: none;
         }
 
         th a:hover {
-            text-decoration: underline; /* Soulignement au survol */
+            text-decoration: underline;
         }
         
     </style>
@@ -436,7 +420,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px; /* Espace entre les éléments */
+            gap: 10px;
             padding: 20px;
             background-color: #f7f7f7;
             border-radius: 8px;
@@ -444,11 +428,11 @@
         }
 
         .form-group {
-            margin-bottom: 0; /* Pas de marge en bas pour un alignement sur une ligne */
+            margin-bottom: 0;
         }
 
         .form-control {
-            width: auto; /* Largeur automatique pour s'adapter au contenu */
+            width: auto; 
             padding: 10px;
             border: 1px solid #ddd;
             border-radius: 4px;
@@ -492,14 +476,14 @@
         .delete-button {
             padding: 5px 10px;
             color: white;
-            background-color: #8B0000; /* Rouge */
+            background-color: #8B0000; 
             border: none;
             border-radius: 5px;
             cursor: pointer;
         }
 
         .delete-button:hover {
-            background-color: #8B0000; /* Rouge foncé */
+            background-color: #8B0000;
         }
         .flex-container {
             display: flex;
@@ -508,8 +492,8 @@
         }
 
         .form-control {
-            flex-grow: 1; /* Permet au champ de saisie de remplir l'espace disponible */
-            margin-right: 10px; /* Ajoute un peu d'espace entre le champ de saisie et le bouton */
+            flex-grow: 1; 
+            margin-right: 10px; 
         }
         .header {
             display: flex;
@@ -517,7 +501,7 @@
         }
 
         .logo {
-            width: 100px; /* ou la taille que vous souhaitez */
+            width: 100px; 
             margin-right: 10px;
         }
         @font-face {
@@ -526,9 +510,9 @@
         }
 
         .signature {
-            font-family: 'Blacksword', cursive; /* Nom de la police que vous avez choisie */
-            font-size: 12px; /* Taille de la police */
-            text-align: right; /* Alignement à droite */
+            font-family: 'Blacksword', cursive; 
+            font-size: 12px; 
+            text-align: right;
             position: absolute;
             bottom: 10px;
             right: 10px;
@@ -536,12 +520,12 @@
 
         footer {
             position: relative;
-            height: 60px; /* ou la hauteur que vous souhaitez */
+            height: 60px; 
         }
         .button-group {
             display: flex;
             align-items: center;
-            gap: 10px; /* Espace entre les boutons */
+            gap: 10px; 
         }
 
         .button-group .btn {
@@ -549,19 +533,18 @@
             text-decoration: none;
             color: white;
             border-radius: 5px;
-            /* Ajoutez d'autres styles de bouton ici si nécessaire */
         }
 
         .btn-secondary {
-            background-color: #6c757d; /* Couleur pour le bouton secondaire */
+            background-color: #6c757d; 
         }
 
         .btn-secondary:hover {
-            background-color: #5a6268; /* Couleur plus foncée au survol */
+            background-color: #5a6268; 
         }
         .btn i {
-        font-size: 12px; /* Réduire la taille de l'icône */
-        margin-right: 5px; /* Ajoute un peu d'espace entre l'icône et le texte */
+        font-size: 12px; 
+        margin-right: 5px; 
         }
         th a {
             display: flex;
@@ -569,12 +552,12 @@
         }
 
         th a i {
-            margin-left: 5px; /* Ajustez selon vos besoins */
+            margin-left: 5px; 
         }
         .fa-external-link-alt {
-        color: #6C757D; /* Couleur de l'icône */
+        color: #6C757D; 
         margin-left: 5px;
-        font-size: 70%; /* Espace entre le texte et l'icône */
+        font-size: 70%;
         }
         .user-profile {
         display: flex;
@@ -582,16 +565,16 @@
         }
 
         .user-image {
-        width: 40px; /* ou la taille que vous souhaitez */
-        height: 40px; /* doit être égal à la largeur pour être un cercle */
-        border-radius: 50%; /* ceci rend l'image ronde */
-        object-fit: cover; /* assurez-vous que l'image couvre le cercle sans être déformée */
-        margin-right: 10px; /* espace entre l'image et le texte */
+        width: 40px; 
+        height: 40px; 
+        border-radius: 50%; 
+        object-fit: cover; 
+        margin-right: 10px; 
         }
 
         .username {
-        font-size: 16px; /* ou la taille de police que vous souhaitez */
-        /* ajoutez ici d'autres styles pour le texte si nécessaire */
+        font-size: 16px; 
+        
         }
         .user-profile {
         position: relative;
@@ -627,7 +610,7 @@
         left: 0;
         width: 100%;
         height: 100%;
-        background-color: rgba(0, 0, 0, 0.5); /* Fond semi-transparent pour l'arrière-plan */
+        background-color: rgba(0, 0, 0, 0.5); 
         z-index: 9999;
     }
 
@@ -644,41 +627,46 @@
         padding: 20px;
         border: 1px solid #ccc;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-        width: 400px; /* Largeur de la boîte de dialogue */
-        height: 200px; /* Hauteur de la boîte de dialogue */
+        width: 400px;
+        height: 200px; 
     }
 
 
 
     .container-fluid {
-    max-height: 950px; /* Définissez la hauteur maximale que vous souhaitez pour le conteneur */
-    overflow-x: auto; /* Ajoutez une barre de défilement horizontale si le contenu dépasse la largeur */
+    max-height: 950px; 
+    overflow-x: auto; 
 
     }
 
     .outer-container {
-    max-height: 500px; /* Hauteur maximale du conteneur principal */
-    overflow: hidden; /* Empêche le débordement du contenu */
-    position: relative; /* Assure que le positionnement absolu fonctionne correctement */
+    max-height: 500px; 
+    overflow: hidden; 
+    position: relative; 
 }
 
     .container-fluid {
-        overflow-x: auto; /* Ajoute une barre de défilement horizontale si le contenu dépasse la largeur */
+        overflow-x: auto; 
     }
 
     .container-fluid::-webkit-scrollbar {
-        height: 8px; /* Hauteur de la barre de défilement horizontale */
-        width: 8px; /* Largeur de la barre de défilement horizontale */
-        position: absolute; /* Position absolue pour rester en dessous du conteneur principal */
-        bottom: 0; /* Position en bas */
-        left: 0; /* Position à partir de la gauche */
+        height: 8px; 
+        width: 8px; 
+        position: absolute; 
+        bottom: 0; 
+        left: 0; 
     }
 
     .table-responsive{
         height: 610px;
     }
+
+    .navig{
+    margin-left: 1450px;
+    margin-top: -30px;
+    }
         </style>  
-    
+   
     
 </head>
 <body>
@@ -686,7 +674,7 @@
     <div class="container-fluid">
         <!-- Barre de navigation avec les liens -->
         <nav class="navbar navbar-expand-lg navbar-light bg-light">
-            <div class="container-fluid">
+            <div class="container-fluid-nav">
                 <!-- Logo et nom de l'outil alignés verticalement -->
                 <a class="navbar-brand" href="/">
                     <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" style="height: 80px;">
@@ -697,6 +685,7 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <!-- Menu déroulant pour les liens de navigation -->
+               <div class="navig">
                 <div class="collapse navbar-collapse" id="navbarSupportedMenu">
                     <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
                         <li class="nav-item">
@@ -716,6 +705,7 @@
                         </div>
                     </div>
                 </div>
+               </div> 
             </div>
         </nav>
         <div class="row">
@@ -835,7 +825,7 @@
 
     // Ajouter un écouteur d'événements pour le clic sur le bouton
     deleteButton.addEventListener('click', function() {
-        // Afficher la boîte de dialogue de confirmation
+      
         confirmDialog.style.display = 'block';
     });
 
@@ -845,12 +835,12 @@
 
     // Ajouter des écouteurs d'événements pour les boutons de confirmation et d'annulation
     confirmYesButton.addEventListener('click', function() {
-        // Soumettre le formulaire
+       
         document.getElementById('delete-all-form').submit();
     });
 
     confirmNoButton.addEventListener('click', function() {
-        // Masquer la boîte de dialogue de confirmation
+       
         confirmDialog.style.display = 'none';
     });
 </script>
@@ -873,13 +863,13 @@
                         <th class="center-cell wide-column"><a href="?sort=tag&order={{ 'asc' if request.args.get('sort') == 'tag' and request.args.get('order') == 'desc' else 'desc' }}">Source <i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'tag' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=link_to_check&order={{ 'asc' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Url source<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_to_check' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=anchor_text&order={{ 'asc' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'desc' else 'desc' }}">Présence de l'Ancre<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'anchor_text' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
-                        <th class="center-cell wide-column">Lien Follow/Nofollow</th>
-                        <th class="center-cell wide-column">Indexation Google</th>
-                        <th class="center-cell wide-column">Page Value</th>
-                        <th class="center-cell wide-column">Page Trust</th>
-                        <th class="center-cell wide-column">BAS</th>
-                        <th class="center-cell wide-column">Backlinks (Urls)</th>
-                        <th class="center-cell wide-column">Outlinks</th>
+                        <th class="center-cell wide-column"><a href="?sort=link_follow_status&order={{ 'asc' if request.args.get('sort') == 'link_follow_status' and request.args.get('order') == 'desc' else 'desc' }}">Lien Follow/Nofollow<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'link_follow_status' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                        <th class="center-cell wide-column"><a href="?sort=google_index_status&order={{ 'asc' if request.args.get('sort') == 'google_index_status' and request.args.get('order') == 'desc' else 'desc' }}">Indexation Google<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'google_index_status' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                        <th class="center-cell wide-column"><a href="?sort=page_value&order={{ 'asc' if request.args.get('sort') == 'page_value' and request.args.get('order') == 'desc' else 'desc' }}">Page Value<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'page_value' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                        <th class="center-cell wide-column"><a href="?sort=page_trust&order={{ 'asc' if request.args.get('sort') == 'page_trust' and request.args.get('order') == 'desc' else 'desc' }}">Page Trust<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'page_value' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                        <th class="center-cell wide-column"><a href="?sort=bas&order={{ 'asc' if request.args.get('sort') == 'bas' and request.args.get('order') == 'desc' else 'desc' }}">BAS<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'bas' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                        <th class="center-cell wide-column"><a href="?sort=backlinks_external&order={{ 'asc' if request.args.get('sort') == 'backlinks_external' and request.args.get('order') == 'desc' else 'desc' }}">Backlinks (Urls)<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'backlinks_external' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
+                        <th class="center-cell wide-column"><a href="?sort=num_outlinks_ext&order={{ 'asc' if request.args.get('sort') == 'num_outlinks_ext' and request.args.get('order') == 'desc' else 'desc' }}">Outlinks<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'num_outlinks_ext' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column"><a href="?sort=last_checked&order={{ 'asc' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'desc' else 'desc' }}">Dernière vérification<i class="fas fa-{{ 'sort-up' if request.args.get('sort') == 'last_checked' and request.args.get('order') == 'asc' else 'sort-down' }}"></i></a></th>
                         <th class="center-cell wide-column">Actions</th>
                     </tr>
@@ -939,17 +929,17 @@
                                         var confirmNo{{ site.id }} = document.getElementById('confirm-no-{{ site.id }}');
                                         var deleteForm{{ site.id }} = document.getElementById('delete-form-{{ site.id }}');
                                 
-                                        // Afficher la boîte de dialogue de confirmation lorsque le bouton "Supprimer" est cliqué
+                                        
                                         deleteButton{{ site.id }}.addEventListener('click', function () {
                                             confirmDialog{{ site.id }}.style.display = 'block';
                                         });
                                 
-                                        // Si l'utilisateur clique sur "Oui", soumettre le formulaire
+                                       
                                         confirmYes{{ site.id }}.addEventListener('click', function () {
                                             deleteForm{{ site.id }}.submit();
                                         });
                                 
-                                        // Si l'utilisateur clique sur "Non", masquer la boîte de dialogue
+                                      
                                         confirmNo{{ site.id }}.addEventListener('click', function () {
                                             confirmDialog{{ site.id }}.style.display = 'none';
                                         });
@@ -976,10 +966,8 @@
             var deleteForm = document.getElementById('deleteForm');
     
             deleteButton.addEventListener('click', function () {
-                // Afficher une boîte de dialogue de confirmation
                 var isConfirmed = confirm("Voulez-vous supprimer cette URL ?");
     
-                // Si l'utilisateur a confirmé, soumettre le formulaire
                 if (isConfirmed) {
                     deleteForm.submit();
                 }
@@ -994,7 +982,6 @@
         window.onload = function() {
             var container = document.getElementById('content-container');
             var content = document.getElementById('content');
-            // Positionner la barre de défilement horizontale en bas de la page
             container.scrollLeft = content.offsetWidth - container.offsetWidth;
         };
     </script> 

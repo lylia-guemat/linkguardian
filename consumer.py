@@ -15,30 +15,27 @@ from flask_socketio import SocketIO
 from flask import Flask, request, jsonify
 
 
-# Initialisez l'extension SocketIO
 socketio = SocketIO(app)
 
 async def process_site(data):
-    with app.app_context():  # Créez un contexte d'application
+    with app.app_context(): 
         async with ClientSession() as session:
-            # Extrait les informations du site du message
+           
             url = data["url"]
             link_to_check = data["link_to_check"]
             anchor_text = data["anchor_text"]
 
-            # Appeler vos fonctions asynchrones
+           
             link_data = await check_link_presence_and_follow_status_async(session, url, link_to_check, anchor_text)
             index_status = await check_google_indexation(session, url)
 
 
-            # Décomposer les données de link_data
             link_present, anchor_present, follow_status = link_data
 
-            # Récupérer le site à mettre à jour
             site = Website.query.filter_by(url=url).order_by(desc(Website.last_checked)).first()
 
             if site:
-                # Copier les anciennes valeurs
+               
                 old_site = Website(url=site.url,
                                    link_to_check=site.link_to_check,
                                    anchor_text=site.anchor_text,
@@ -58,7 +55,6 @@ async def process_site(data):
                                    tag= site.tag
                                    )
 
-                # Mettre à jour les informations du site dans la base de données
                 site.link_status = "Lien présent" if link_present else "URL non présente"
                 site.link_follow_status = follow_status if link_present else None
                 site.anchor_status = "Ancre présente" if anchor_present else "Ancre manquante"
@@ -66,11 +62,10 @@ async def process_site(data):
                 site.last_checked = datetime.utcnow()
                 db.session.commit()
 
-                # Enregistrer les anciennes valeurs dans la base de données
                 db.session.add(old_site)
                 db.session.commit()
                 
-            await asyncio.sleep(1)  # Petite pause pour éviter la surcharge
+            await asyncio.sleep(1) 
             
         return jsonify({"message": "Traitement terminé"}) 
         
