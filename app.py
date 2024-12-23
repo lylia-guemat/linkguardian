@@ -11,6 +11,8 @@ from flask_login import LoginManager
 from flask import render_template, redirect, url_for, request, flash
 from flask_login import login_user, logout_user, current_user
 from models import User, db, Configuration
+from models import Tag, db
+from models import Source, db
 import pandas as pd
 import aiohttp
 import asyncio
@@ -30,6 +32,7 @@ import json
 from flask import jsonify
 from sqlalchemy import func, desc
 import pika
+import random
 from sqlalchemy import case
 from copy import deepcopy
 from sqlalchemy import and_
@@ -518,7 +521,10 @@ def index():
         else:
             sites = sorted(sites, key=sort_key, reverse=True)
 
-    return render_template('index.html', sites=sites, username=current_user.username)
+
+    tags = Tag.query.all()  # Récupère tous les tags(champs valeur) de la base de données
+    sources = Source.query.all()  # Récupère toutes les sources
+    return render_template('index.html', sites=sites, username=current_user.username, tags=tags, sources=sources)
 
 
 
@@ -535,6 +541,135 @@ def update_babbar_data():
 
     return redirect(url_for('index'))
 
+
+
+#--------------------------------------------------------------------------------------------ajouter les routes necessaires(lylia)------------------------------------------------------------------------------
+
+# Route pour afficher la page d'administration
+@app.route('/admin', methods=['GET'])
+@login_required
+def admin():
+    if current_user.role != 'admin':
+        #flash('Accès refusé, vous devez être un administrateur.')
+        return redirect(url_for('index'))
+    
+    users = User.query.all()  # Récupérer tous les utilisateurs
+    return render_template('admin.html', users=users)  # Passer les utilisateurs au template
+
+
+# Route pour ajouter un nouvel utilisateur
+@app.route('/add_user', methods=['POST'])
+@login_required
+def add_user():
+    if current_user.role != 'admin':
+        #flash('Accès refusé, vous devez être un administrateur.')
+        return redirect(url_for('index'))
+
+    
+    username = request.form['username']
+    password = request.form['password']
+
+    new_user = User(username=username)  
+    new_user.set_password(password)
+    db.session.add(new_user)
+    db.session.commit()
+    flash('Utilisateur ajouté avec succès.')
+    return redirect(url_for('admin'))
+
+
+
+# Route pour modifier un utilisateur
+@app.route('/edit_user/<int:user_id>', methods=['POST'])
+@login_required
+def edit_user(user_id):
+    user = db.session.get(User, user_id)
+    if not user or current_user.role != 'admin':
+        #flash('Utilisateur non trouvé ou accès refusé.')
+        return redirect(url_for('admin'))
+
+    
+    new_username = request.form['username']
+    new_password = request.form['password']
+
+    # Vérifie si le nom d'utilisateur a changé
+    if new_username and new_username != user.username:
+        user.username = new_username
+
+    # Vérifie si un nouveau mot de passe a été fourni
+    if new_password:
+        user.set_password(new_password)  # Met à jour le mot de passe
+
+        
+    db.session.commit()
+    flash('Utilisateur modifié avec succès.')
+    return redirect(url_for('admin'))
+
+
+
+# Route pour supprimer un utilisateur
+@app.route('/delete_user/<int:user_id>', methods=['POST'])
+@login_required
+def delete_user(user_id):
+    user = db.session.get(User, user_id)
+    if user and current_user.role == 'admin':
+        db.session.delete(user)
+        db.session.commit()
+        flash('Utilisateur supprimé avec succès.')
+    else:
+        flash('Utilisateur non trouvé ou accès refusé.')
+    return redirect(url_for('admin'))
+
+
+# Route pour ajouter un site dans la liste des sites
+@app.route('/add_tag', methods=['POST'])
+def add_tag():
+    data = request.get_json()
+    nouvelle_couleur = couleur_aleatoire_unique()
+    new_tag = Tag(valeur=data['valeur'], couleur=nouvelle_couleur)
+    db.session.add(new_tag)
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+@app.route('/delete_tag', methods=['POST'])
+def delete_tag():
+    data = request.get_json()
+    tag_to_delete = Tag.query.filter_by(valeur=data['valeur']).first()
+
+    if tag_to_delete:
+        db.session.delete(tag_to_delete)
+        db.session.commit()
+        return jsonify({'success': True})
+    else:
+        return jsonify({'success': False, 'error': 'Tag not found'}), 404
+    
+
+# Route pour ajouter une source dans la liste des sources
+@app.route('/add_source', methods=['POST'])
+def add_source():
+    data = request.get_json()
+    new_source = Source(nom=data['nom'])
+    db.session.add(new_source)
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+# Route pour supprimer une source
+@app.route('/delete_source', methods=['POST'])
+def delete_source():
+    data = request.get_json()
+    source_name = data['nom']
+    source = Source.query.filter_by(nom=source_name).first()
+
+    if source:
+        db.session.delete(source)
+        db.session.commit()
+        return jsonify({'success': True})
+    
+    return jsonify({'success': False, 'error': 'Source introuvable'}), 404
+
+
+#----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 # la fonction check_link_presence détermine la présence d'un lien spécifié dans le contenu HTML d'une page web
 def check_link_presence(html_content, link_to_check):
@@ -577,18 +712,28 @@ def delete_all_sites():
     return redirect(url_for('index'))
 
 
+
+def couleur_aleatoire_unique():
+    # Récupérer toutes les couleurs existantes dans la base de données
+    tags_existants = Tag.query.with_entities(Tag.couleur).all()
+    couleurs_existantes = {Tag.couleur for (Tag.couleur,) in tags_existants}  # Utiliser une compréhension de set
+
+    while True:
+        # Générer une couleur aléatoire
+        couleur = "#{:06x}".format(random.randint(0, 0xFFFFFF))
+        if couleur not in couleurs_existantes:
+            return couleur
+
+
 # cette fonction est utilisée dans les templates Flask comme filtre pour attribuer une couleur spécifique à un tag donné.
 # Si le tag n'est pas dans la liste prédéfinie, la fonction renvoie une couleur par défaut
 @app.template_filter('tag_color')
 def tag_color(tag_name):
-    colors = {
-        "promovacances": "#0064DC",
-        "fram": "#E31D19",
-        "abcroisiere": "#FF3635",
-        "partirpascher": "#679A26",
-        "promocroisiere": "#0378A6"
-    }
-    return colors.get(tag_name.lower(), 'default_color')  
+   # Normalise le tag_name pour la recherche dans la base de données
+    tag = Tag.query.filter(db.func.lower(Tag.valeur) == tag_name.lower()).first()
+    
+    # Retourne la couleur du tag ou une couleur par défaut si le tag n'existe pas
+    return tag.couleur if tag else "#000000"  # Noir par défaut si aucun tag trouvé
 
     
 

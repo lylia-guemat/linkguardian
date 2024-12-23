@@ -134,7 +134,26 @@
     </script>
 
   
- 
+    <style>
+        /* Votre code CSS ici -pour colorier le lien selectionné- */
+        .user-profile .dropdown-content a {
+            color: black; /* Couleur par défaut des liens */
+            text-decoration: none; /* Supprime le soulignement */
+            padding: 8px 12px; /* Espacement autour du texte */
+            display: block; /* Occupe tout l'espace disponible */
+        }
+
+        .user-profile .dropdown-content a:hover {
+            background-color: lightgray; /* Couleur de fond au survol */
+        }
+
+        .user-profile .dropdown-content a.active {
+            color: inherit; /* Conserve la couleur par défaut (noir) */
+            background-color: transparent; /* Supprime la couleur de fond */
+            font-weight: normal; /* Met le texte en gras */
+        }
+    </style>
+    
     <style>
         /* Styles pour les statuts Follow/Nofollow */
         .indexation-present, .follow-absent {
@@ -612,63 +631,152 @@
         height: 100%;
         background-color: rgba(0, 0, 0, 0.5); 
         z-index: 9999;
-    }
+        }
 
-    .confirm-content1 {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        background-color: #fff;
-        padding: 20px;
-        border: 1px solid #ccc;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-        width: 400px;
-        height: 200px; 
-    }
+        .confirm-content1 {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #fff;
+            padding: 20px;
+            border: 1px solid #ccc;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            width: 400px;
+            height: 200px; 
+        }
 
 
 
-    .container-fluid {
-    max-height: 950px; 
-    overflow-x: auto; 
-
-    }
-
-    .outer-container {
-    max-height: 500px; 
-    overflow: hidden; 
-    position: relative; 
-}
-
-    .container-fluid {
+        .container-fluid {
+        max-height: 950px; 
         overflow-x: auto; 
-    }
 
-    .container-fluid::-webkit-scrollbar {
-        height: 8px; 
-        width: 8px; 
-        position: absolute; 
-        bottom: 0; 
-        left: 0; 
-    }
+        }
 
-    .table-responsive{
-        height: 610px;
-    }
+        .outer-container {
+        max-height: 500px; 
+        overflow: hidden; 
+        position: relative; 
+        }
 
-    .navig{
-    margin-left: 1450px;
-    margin-top: -30px;
-    }
-        </style>  
-   
+        .container-fluid {
+            overflow-x: auto; 
+        }
+
+        .container-fluid::-webkit-scrollbar {
+            height: 8px; 
+            width: 8px; 
+            position: absolute; 
+            bottom: 0; 
+            left: 0; 
+        }
+
+        .table-responsive{
+            height: 610px;
+        }
+
+        .navig{
+        margin-left: 1450px;
+        margin-top: -30px;
+        }
+    </style>
     
+    <style>
+        /* Styles du popup */
+        .popup {
+            position: fixed;
+            top: 20%; /* Position plus haute */
+            left: 50%;
+            transform: translate(-50%, 0);
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            border: 1px solid #ccc;
+            z-index: 1000;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        /* Style pour le titre du popup */
+        .popup h3 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+            color: #333;
+            text-align: center;
+        }
+
+        /* Liste des sources */
+        .source-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        /* Éléments de la liste */
+        .source-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: #f9f9f9;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+
+        /* Couleur différente au survol */
+        .source-item:hover {
+            background: #e6f7ff;
+        }
+
+        /* Bouton "Supprimer" */
+        .delete-btn {
+            background: #ff4d4f;
+            border: none;
+            border-radius: 5px;
+            padding: 5px 10px;
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.3s;
+        }
+
+        /* Effet au survol et clic */
+        .delete-btn:hover {
+            background: #d9363e;
+            transform: scale(1.05);
+        }
+
+        /* Bouton "Fermer" */
+        .close-popup-btn {
+            display: block;
+            margin: 15px auto 0 auto;
+            padding: 8px 20px;
+            background: #1890ff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s, transform 0.2s;
+        }
+
+        /* Effet au survol et clic pour le bouton "Fermer" */
+        .close-popup-btn:hover {
+            background: #40a9ff;
+            transform: scale(1.05);
+        }
+
+    </style>
+
 </head>
+
 <body>
    
     <div class="container-fluid">
@@ -700,8 +808,13 @@
                         <img src="/static/utilisateur.png" alt="User" class="user-image">
                         <span class="username">{{ username }}</span>
                         <div class="dropdown-content">
-                            <a href="{{ url_for('configuration') }}">Configuration</a>
-                            <a href="{{ url_for('logout') }}">Déconnecter</a>
+                            <a href="{{ url_for('configuration') }}" class="nav-link">Configuration</a>
+                            <!- -ici modif -->
+                            {% if current_user.role == 'admin' %}  <!-- Vérifiez si l'utilisateur est un admin -->
+                            <a href="{{ url_for('admin') }}" class="nav-link">Administration</a>  <!-- Lien vers la page d'administration -->
+                            {% endif %}
+                            <!- -ici modif -->
+                            <a href="{{ url_for('logout') }}" class="nav-link">Déconnecter</a>
                         </div>
                     </div>
                 </div>
@@ -710,27 +823,76 @@
         </nav>
         <div class="row">
             <div class="col-12">
-        <form action="/add_site" method="post" class="my-3 form-inline">
+            <form action="/add_site" method="post" class="my-3 form-inline">
             <div class="form-group">
                 <input type="text" name="url" placeholder="Enter URL" required>
                 <!-- Nouveau champ de sélection pour le tag -->
             </div>
             <div class="form-control">
-            <select name="tag">
-                <option value="promovacances">Promovacances</option>
-                <option value="fram">Fram</option>
-                <option value="abcroisiere">Abcroisiere</option>
-                <option value="partirpascher">Partirpascher</option>
-                <option value="promocroisiere">Promocroisière</option>
-            </select>
-            </div>
-            <label for="source_plateforme">Source :</label>
-                <select name="source_plateforme" id="source_plateforme">
-                    <option value="linking_platform">Soumettre</option>
-                    <option value="personal_contact">Linkuma</option>
-                    <option value="personal_contact">autre</option>
-                    <!-- Ajoutez d'autres options si nécessaire -->
+                <select id="tag-select" name="tag" style="width: 50%;">
+                    {% for tag in tags %}
+                        <option value="{{ tag.valeur }}">{{ tag.valeur }}</option>
+                    {% endfor %}
+                    <option value="ajouter">+ Ajouter</option>
+                    <option value="supprimer">- Supprimer</option>
                 </select>
+
+                <!-- Formulaire d'ajout de tag, affiché seulement quand l'option "Ajouter" est sélectionnée -->
+                <div id="add-tag-form" style="display: none;">
+                    <input type="text" id="new-tag" placeholder="Nouveau tag">
+                    <button onclick="addTag()">Ajouter</button>
+                </div>
+
+                <!-- Popup pour la suppression des tags -->
+                <div id="delete-tag-popup" class="popup" style="display: none;">
+                    <h3>Supprimer un tag</h3>
+                    <ul id="tag-list" class="source-list">
+                        {% for tag in tags %}
+                            <li class="source-item">
+                                {{ tag.valeur }}
+                                <button class="delete-btn" data-tag="{{ tag.valeur }}">Supprimer</button>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <button onclick="closeTagPopup()" class="close-popup-btn">Fermer</button>
+                </div>
+            </div>
+
+            <!-- ajouter et supprimer dans la liste  -->
+            <!-- ajouter et supprimer dans la liste  -->
+
+            <div class="form-control">
+                <label for="source_plateforme">Source :</label>
+                <select id="source_plateforme" name="source_plateforme" style="width: 50%;">
+                    {% for source in sources %}
+                        <option value="{{ source.nom }}">{{ source.nom }}</option>
+                    {% endfor %}
+                    <option value="ajouter">+ Ajouter</option>
+                    <option value="supprimer">- Supprimer</option>
+                </select>
+                
+                <!-- Formulaire d'ajout de source, affiché seulement quand l'option "Ajouter" est sélectionnée -->
+                <div id="add-source-form" style="display: none;">
+                    <input type="text" id="new-source" placeholder="Nouvelle source">
+                    <button onclick="addSource()">Ajouter</button>
+                </div>
+
+                <!-- Popup pour la suppression -->
+                <div id="delete-source-popup" class="popup" style="display: none;">
+                    <h3>Supprimer une source</h3>
+                    <ul id="source-list" class="source-list">
+                        {% for source in sources %}
+                            <li class="source-item">
+                                {{ source.nom }}
+                                <button class="delete-btn" data-source="{{ source.nom }}">Supprimer</button>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <button onclick="closePopup()" class="close-popup-btn">Fermer</button>
+                </div>
+            </div>
+
+
             <!-- Nouveaux champs pour l'URL du lien et l'ancre textuelle -->
             <div class="form-group">
             <input type="text" name="link_to_check" class="form-control"  placeholder="Enter Link URL">
@@ -763,88 +925,88 @@
 
             
                         
-<!-- Style CSS pour centrer la boîte de dialogue -->
-<style>
-    .confirm-dialog {
-        display: none;
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background-color: rgba(0, 0, 0, 0.5); 
-        z-index: 9999;
-    }
+    <!-- Style CSS pour centrer la boîte de dialogue -->
+    <style>
+        .confirm-dialog {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); 
+            z-index: 9999;
+        }
 
-    .confirm-content {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        background-color: #fff;
-        padding: 20px;
-        border: 1px solid #ccc;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-        width: 400px; 
-        height: 200px; 
-    }
+        .confirm-content {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #fff;
+            padding: 20px;
+            border: 1px solid #ccc;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            width: 400px; 
+            height: 200px; 
+        }
 
- 
- 
-</style>
+    
+    
+    </style>
 
 
-<!-- Boîte de dialogue de confirmation -->
-<div class="confirm-dialog" id="confirm-dialog">
-    <div class="confirm-content">
-        <p>Voulez-vous supprimer tous les urls ?</p>
-        <div class="button-container">
-            <button id="confirm-yes">Oui</button>
-            <button id="confirm-no">Non</button>
+    <!-- Boîte de dialogue de confirmation -->
+    <div class="confirm-dialog" id="confirm-dialog">
+        <div class="confirm-content">
+            <p>Voulez-vous supprimer tous les urls ?</p>
+            <div class="button-container">
+                <button id="confirm-yes">Oui</button>
+                <button id="confirm-no">Non</button>
+            </div>
         </div>
     </div>
-</div>
 
-<!-- Style CSS pour afficher les boutons en ligne -->
-<style>
-    .button-container button {
-        display: inline-block;
-    }
-</style>
+    <!-- Style CSS pour afficher les boutons en ligne -->
+    <style>
+        .button-container button {
+            display: inline-block;
+        }
+    </style>
 
-<script>
-    // Récupérer le bouton de suppression
-    var deleteButton = document.getElementById('delete-all-button');
-    
-    // Récupérer la boîte de dialogue
-    var confirmDialog = document.getElementById('confirm-dialog');
+    <script>
+        // Récupérer le bouton de suppression
+        var deleteButton = document.getElementById('delete-all-button');
+        
+        // Récupérer la boîte de dialogue
+        var confirmDialog = document.getElementById('confirm-dialog');
 
-    // Ajouter un écouteur d'événements pour le clic sur le bouton
-    deleteButton.addEventListener('click', function() {
-      
-        confirmDialog.style.display = 'block';
-    });
+        // Ajouter un écouteur d'événements pour le clic sur le bouton
+        deleteButton.addEventListener('click', function() {
+        
+            confirmDialog.style.display = 'block';
+        });
 
-    // Récupérer les boutons de confirmation et d'annulation
-    var confirmYesButton = document.getElementById('confirm-yes');
-    var confirmNoButton = document.getElementById('confirm-no');
+        // Récupérer les boutons de confirmation et d'annulation
+        var confirmYesButton = document.getElementById('confirm-yes');
+        var confirmNoButton = document.getElementById('confirm-no');
 
-    // Ajouter des écouteurs d'événements pour les boutons de confirmation et d'annulation
-    confirmYesButton.addEventListener('click', function() {
-       
-        document.getElementById('delete-all-form').submit();
-    });
+        // Ajouter des écouteurs d'événements pour les boutons de confirmation et d'annulation
+        confirmYesButton.addEventListener('click', function() {
+        
+            document.getElementById('delete-all-form').submit();
+        });
 
-    confirmNoButton.addEventListener('click', function() {
-       
-        confirmDialog.style.display = 'none';
-    });
-</script>
-            <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary"> <i class="fa fa-file-excel"></i> Télécharger le modèle Excel</a>
+        confirmNoButton.addEventListener('click', function() {
+        
+            confirmDialog.style.display = 'none';
+        });
+    </script>
+        <a href="{{ url_for('static', filename='downloads/template.xlsx') }}" download="template.xlsx" class="btn btn-secondary"> <i class="fa fa-file-excel"></i> Télécharger le modèle Excel</a>
         </div>
         
         <div style="height: 15px;"></div> 
@@ -923,26 +1085,26 @@
                                 <script>
                                     document.addEventListener('DOMContentLoaded', function () {
                                         {% for site in sites %}
-                                        var deleteButton{{ site.id }} = document.getElementById('delete-button-{{ site.id }}');
-                                        var confirmDialog{{ site.id }} = document.getElementById('confirm-dialog-{{ site.id }}');
-                                        var confirmYes{{ site.id }} = document.getElementById('confirm-yes-{{ site.id }}');
-                                        var confirmNo{{ site.id }} = document.getElementById('confirm-no-{{ site.id }}');
-                                        var deleteForm{{ site.id }} = document.getElementById('delete-form-{{ site.id }}');
-                                
+                                            var deleteButton{{ site.id }} = document.getElementById('delete-button-{{ site.id }}');
+                                            var confirmDialog{{ site.id }} = document.getElementById('confirm-dialog-{{ site.id }}');
+                                            var confirmYes{{ site.id }} = document.getElementById('confirm-yes-{{ site.id }}');
+                                            var confirmNo{{ site.id }} = document.getElementById('confirm-no-{{ site.id }}');
+                                            var deleteForm{{ site.id }} = document.getElementById('delete-form-{{ site.id }}');
+                                    
+                                            
+                                            deleteButton{{ site.id }}.addEventListener('click', function () {
+                                                confirmDialog{{ site.id }}.style.display = 'block';
+                                            });
+                                    
                                         
-                                        deleteButton{{ site.id }}.addEventListener('click', function () {
-                                            confirmDialog{{ site.id }}.style.display = 'block';
-                                        });
-                                
-                                       
-                                        confirmYes{{ site.id }}.addEventListener('click', function () {
-                                            deleteForm{{ site.id }}.submit();
-                                        });
-                                
-                                      
-                                        confirmNo{{ site.id }}.addEventListener('click', function () {
-                                            confirmDialog{{ site.id }}.style.display = 'none';
-                                        });
+                                            confirmYes{{ site.id }}.addEventListener('click', function () {
+                                                deleteForm{{ site.id }}.submit();
+                                            });
+                                    
+                                        
+                                            confirmNo{{ site.id }}.addEventListener('click', function () {
+                                                confirmDialog{{ site.id }}.style.display = 'none';
+                                            });
                                         {% endfor %}
                                     });
                                 </script>
@@ -975,6 +1137,194 @@
         });
     </script>
 
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const dropdownLinks = document.querySelectorAll('.user-profile .dropdown-content a');
+
+            dropdownLinks.forEach(link => {
+                link.addEventListener('click', function () {
+                    // Retire la classe active des autres liens
+                    dropdownLinks.forEach(l => {
+                        l.classList.remove('active');
+                    });
+
+                    // Ajoute la classe active au lien cliqué
+                    this.classList.add('active');
+                });
+            });
+        });
+    </script>
+
+
+    <script>
+        const tagSelect = document.getElementById('tag-select');
+        const addTagForm = document.getElementById('add-tag-form');
+        const deleteTagPopup = document.getElementById('delete-tag-popup');
+
+        // Afficher le formulaire ou le popup en fonction de la sélection
+        tagSelect.addEventListener('change', function () {
+            if (this.value === 'ajouter') {
+                addTagForm.style.display = 'block';
+                deleteTagPopup.style.display = 'none';
+            } else if (this.value === 'supprimer') {
+                addTagForm.style.display = 'none';
+                deleteTagPopup.style.display = 'block';
+            } else {
+                addTagForm.style.display = 'none';
+                deleteTagPopup.style.display = 'none';
+            }
+        });
+
+        // Fonction pour ajouter un tag
+        function addTag() {
+            const newTag = document.getElementById('new-tag').value;
+            if (newTag) {
+                fetch('/add_tag', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ valeur: newTag })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Recharge la page pour afficher le nouveau tag
+                        location.reload();
+                    } else {
+                        alert('Erreur lors de l\'ajout du tag.');
+                    }
+                });
+            }
+        }
+
+        // Fonction pour supprimer un tag
+        document.getElementById('tag-list').addEventListener('click', function (event) {
+            if (event.target.classList.contains('delete-btn')) {
+                const tagValue = event.target.dataset.tag;
+
+                const confirmDelete = confirm(`Voulez-vous supprimer le tag "${tagValue}" ?`);
+                if (confirmDelete) {
+                    fetch('/delete_tag', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ valeur: tagValue })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Supprime l'élément de la liste du popup
+                            event.target.parentElement.remove();
+
+                            // Supprime également l'option dans la liste déroulante
+                            const options = tagSelect.options;
+                            for (let i = 0; i < options.length; i++) {
+                                if (options[i].value === tagValue) {
+                                    tagSelect.remove(i);
+                                    break;
+                                }
+                            }
+                        } else {
+                            alert('Erreur lors de la suppression du tag.');
+                        }
+                    })
+                    .catch(() => alert('Une erreur est survenue lors de la suppression.'));
+                }
+            }
+        });
+
+        // Fonction pour fermer le popup
+        function closeTagPopup() {
+            deleteTagPopup.style.display = 'none';
+            tagSelect.selectedIndex = 0;
+            //tagSelect.value = ''; // Réinitialiser la sélection
+        }
+
+    </script>
+
+    <script>
+        
+        const sourceSelect = document.getElementById('source_plateforme');
+        const addSourceForm = document.getElementById('add-source-form');
+        const deletePopup = document.getElementById('delete-source-popup');
+
+        // Afficher le formulaire d'ajout ou le popup de suppression en fonction de la sélection
+        sourceSelect.addEventListener('change', function () {
+            if (this.value === 'ajouter') {
+                addSourceForm.style.display = 'block';
+                deletePopup.style.display = 'none';
+            } else if (this.value === 'supprimer') {
+                addSourceForm.style.display = 'none';
+                deletePopup.style.display = 'block';
+            } else {
+                addSourceForm.style.display = 'none';
+                deletePopup.style.display = 'none';
+            }
+        });
+
+        // Fonction pour ajouter une source (déjà fonctionnelle)
+        function addSource() {
+            const newSource = document.getElementById('new-source').value;
+            if (newSource) {
+                fetch('/add_source', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nom: newSource })
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            location.reload(); // Recharge pour mettre à jour la liste
+                        } else {
+                            alert('Erreur lors de l\'ajout de la source.');
+                        }
+                    });
+            }
+        }
+
+        // Fonction pour supprimer une source
+        document.getElementById('source-list').addEventListener('click', function (event) {
+            if (event.target.classList.contains('delete-btn')) {
+                const sourceName = event.target.dataset.source;
+
+                const confirmDelete = confirm(`Voulez-vous supprimer la source "${sourceName}" ?`);
+                if (confirmDelete) {
+                    fetch('/delete_source', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ nom: sourceName })
+                    })
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.success) {
+                                // Supprime l'élément de la liste du popup
+                                event.target.parentElement.remove();
+
+                                // Supprime également l'option dans la liste déroulante
+                                const options = sourceSelect.options;
+                                for (let i = 0; i < options.length; i++) {
+                                    if (options[i].value === sourceName) {
+                                        sourceSelect.remove(i);
+                                        break;
+                                    }
+                                }
+                                
+                            } else {
+                                alert('Erreur lors de la suppression de la source.');
+                            }
+                        })
+                        .catch(() => alert('Une erreur est survenue lors de la suppression.'));
+                }
+            }
+        });
+
+        // Fonction pour fermer le popup
+        function closePopup() {
+            deletePopup.style.display = 'none';
+            sourceSelect.value = ''; // Réinitialiser la sélection de la liste
+        }
+    </script>
+
+    
 </body>
 
 <script>
