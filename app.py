@@ -2384,7 +2384,7 @@ def start_scheduler():
 if __name__ == '__main__':
 
         Thread(target=start_scheduler).start()
-        app.run(debug=True)
+        app.run(host="0.0.0.0", port=5000, debug=True)
 
         """with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
       scheduler = BackgroundScheduler()
